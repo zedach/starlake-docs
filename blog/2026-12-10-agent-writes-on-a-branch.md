@@ -115,13 +115,27 @@ If you run data or a data platform, the part to take away is that the agent need
 
 ## What already exists
 
-Putting an agent on a branch is not new, and we did not invent it. Before writing this up we read what others have published. Three approaches stand out.
+Putting an agent on a branch is not new, and we did not invent it. Before writing this up we read what others have published, on three subjects: agents and data branches, agents and databases, and LLM spend tracking.
+
+**Agents and data branches**
 
 - **lakeFS** gives each agent a zero-copy branch of production data, and changes stay isolated until an explicit merge ([Agentic data sandbox](https://lakefs.io/blog/agentic-data-sandbox/)). It lists human approval for high-risk changes among its good practices and branch-scoped credentials as an Enterprise capability. A second post describes review before a change goes live and pre-merge hooks for schema checks, data quality tests, row count comparisons and business rules ([Trust but verify agent data access](https://lakefs.io/blog/trust-but-verify-agent-data-access/)). The diff it describes lists the objects added, modified or deleted.
-- **Bytebase** takes the database route and does not use branches. The agent gets no credential. Its `UPDATE` becomes a change request with a SQL review and an approval by a person, and the rows it affects are backed up first ([Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md)).
 - **BranchBench** is a Columbia University benchmark of branching databases for agent workloads, comparing Neon, DoltgreSQL, Tiger Data, Xata and PostgreSQL. It concludes that no current system supports the representative workloads at scale ([BranchBench: Aligning Database Branching with Agentic Demands](https://arxiv.org/html/2604.17180v1)). It is about transactional databases, not lakehouses.
 
-We read blog posts and a paper, not every product's documentation, so a feature we did not find may still exist.
+**Agents and databases**
+
+The advice for transactional databases converges, and it matches what the demo does:
+
+- **Bytebase** gives the agent no credential. Its `UPDATE` becomes a change request with a SQL review and an approval by a person, and the rows it affects are backed up first ([Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md)).
+- **Tiger Data** lists six practices: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a human in the loop for writes and schema changes, and a log of what the agent runs. It adds that the database, not the client, should enforce the controls ([Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access)).
+- **Mads Hansen** argues that an agent should prepare a write, with a dry run, the affected rows shown and an approval, and an audit trail: "The model can suggest. The runtime should enforce." ([AI agents should prepare database writes, not surprise production](https://dev.to/mads_hansen_27b33ebfee4c9/ai-agents-should-prepare-database-writes-not-surprise-production-464f)).
+- **GetPochi** starts with a read-only MCP server, then gives the agent a writable clone of the database. A reviewed migration is validated on the clone and applied to production by a person or an approved pipeline ([A safe way to let coding agents interact with your database](https://dev.to/getpochi/a-safe-way-to-let-coding-agents-interact-with-your-database-without-prod-write-access-49jm)).
+
+**LLM spend tracking**
+
+The unattributed spend of the story is a known problem, not a quirk of the demo. LiteLLM's own documentation sends requests with a missing key or model to an unattributed bucket in its reports and exports ([Spend Tracking](https://docs.litellm.ai/docs/proxy/cost_tracking)). A FinOps guide says shared keys and null project fields create it, and that every null ownership field should be treated as an exception to fix ([How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn)). LiteLLM's reporting store is PostgreSQL, with other export destinations announced ([Unified Cost Accounting Engine](https://docs.litellm.ai/blog/cost-infrastructure-makeover)), and an IBM Community walkthrough keeps everything in PostgreSQL and the built-in dashboard ([Monitor your LLM usage and costs](https://community.ibm.com/community/user/blogs/wendy-munoz/2026/01/09/how-to-monitor-your-llm-usage-and-costs-using-lite)). None of the four mentions a lakehouse, or an agent correcting the attribution.
+
+We read blog posts, documentation pages and a paper, not every product's documentation, so a feature we did not find may still exist. We also found nothing specific on Reddit, Substack or Medium.
 
 What this demo adds is narrower than the idea itself:
 
