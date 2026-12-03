@@ -113,6 +113,23 @@ The same server-side logic applies to the people. Superset signs in each user as
 
 If you run data or a data platform, the part to take away is that the agent needed no special mode. It is one more principal with narrower grants and a branch-only flag. If you build applications on agents, the same flag is how you let an agent propose changes to data it does not own.
 
+## What already exists
+
+Putting an agent on a branch is not new, and we did not invent it. Before writing this up we read what others have published. Three approaches stand out.
+
+- **lakeFS** gives each agent a zero-copy branch of production data, and changes stay isolated until an explicit merge ([Agentic data sandbox](https://lakefs.io/blog/agentic-data-sandbox/)). It lists human approval for high-risk changes among its good practices and branch-scoped credentials as an Enterprise capability. A second post describes review before a change goes live and pre-merge hooks for schema checks, data quality tests, row count comparisons and business rules ([Trust but verify agent data access](https://lakefs.io/blog/trust-but-verify-agent-data-access/)). The diff it describes lists the objects added, modified or deleted.
+- **Bytebase** takes the database route and does not use branches. The agent gets no credential. Its `UPDATE` becomes a change request with a SQL review and an approval by a person, and the rows it affects are backed up first ([Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md)).
+- **BranchBench** is a Columbia University benchmark of branching databases for agent workloads, comparing Neon, DoltgreSQL, Tiger Data, Xata and PostgreSQL. It concludes that no current system supports the representative workloads at scale ([BranchBench: Aligning Database Branching with Agentic Demands](https://arxiv.org/html/2604.17180v1)). It is about transactional databases, not lakehouses.
+
+We read blog posts and a paper, not every product's documentation, so a feature we did not find may still exist.
+
+What this demo adds is narrower than the idea itself:
+
+- **A DuckLake lakehouse.** The branch is a zero-copy fork of a DuckLake database, and the same server that applies row policies to people applies the branch-only flag to the agent.
+- **A conflict report before the merge.** The proposal tells the reviewer that one cell, the `team_id` of `legacy-2`, was changed on both sides. The pages above describe hooks and object-level diffs. We did not find a cell-level conflict report in them.
+- **A merge that checks it is still current.** QoD refuses to merge a proposal computed before main moved, and asks for a new one.
+- **Something you can run.** One command, mock data, no provider key, and a replay that prints a pass or fail line per step.
+
 ## Try it and read the limits
 
 From a clone of the repository, with Docker Compose v2.20 or later:
