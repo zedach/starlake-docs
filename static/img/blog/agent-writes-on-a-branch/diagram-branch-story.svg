@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 330" role="img" aria-labelledby="t d" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">The agent's branch and main over time</title>
+  <desc id="d">Main runs left to right. The agent's UPDATE on main is refused. The agent forks a branch from the base snapshot and commits two row updates there. Meanwhile ops changes legacy-2 on main. The agent proposes the merge, the conflict on legacy-2 is reported, and ops merges into main.</desc>
+  <rect width="800" height="330" rx="12" fill="#fafaf7"/>
+
+  <!-- main -->
+  <text x="40" y="140" font-size="15" font-weight="700" fill="#1f5fae">main (production)</text>
+  <line x1="40" y1="110" x2="760" y2="110" stroke="#1f5fae" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- base -->
+  <circle cx="170" cy="110" r="11" fill="#fafaf7" stroke="#0f172a" stroke-width="4"/>
+  <text x="170" y="86" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">base</text>
+
+  <!-- refused update on main -->
+  <path d="M215 232 C 215 190, 250 150, 270 128" fill="none" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <text x="270" y="122" font-size="20" font-weight="700" fill="#b91c1c" text-anchor="middle">✕</text>
+  <text x="290" y="158" font-size="12" fill="#b91c1c">UPDATE on main refused</text>
+  <text x="290" y="174" font-size="12" font-family="ui-monospace, Menlo, monospace" fill="#b91c1c">write_requires_branch</text>
+
+  <!-- ops edit on main -->
+  <circle cx="470" cy="110" r="10" fill="#1f5fae"/>
+  <text x="470" y="86" font-size="13" fill="#1f5fae" text-anchor="middle">ops sets legacy-2 → data</text>
+
+  <!-- agent branch -->
+  <path d="M170 121 C 190 235, 230 252, 270 252 L 520 252 C 585 252, 600 128, 660 118" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="330" cy="252" r="9" fill="#f97316"/>
+  <circle cx="430" cy="252" r="9" fill="#f97316"/>
+  <text x="330" y="282" font-size="12" fill="#c2410c" text-anchor="middle">fix legacy-1 → support</text>
+  <text x="330" y="298" font-size="12" fill="#c2410c" text-anchor="middle">legacy-2 → product</text>
+  <text x="470" y="224" font-size="12" fill="#c2410c" text-anchor="middle">agent proposes the merge</text>
+  <text x="130" y="262" font-size="15" font-weight="700" fill="#c2410c" text-anchor="end">agent branch</text>
+
+  <!-- merge -->
+  <circle cx="660" cy="110" r="15" fill="#15803d"/>
+  <text x="660" y="76" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">merged by ops</text>
+  <text x="640" y="152" font-size="12" fill="#15803d">conflict on legacy-2</text>
+  <text x="640" y="168" font-size="12" fill="#15803d">reported before merge</text>
+</svg>
