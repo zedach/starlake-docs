@@ -40,7 +40,7 @@ pat = rest.post("/api/auth/pat/create", {"name": "agent", "branchOnly": True})["
 access denied: write_requires_branch: this token may only write on a branch (create_branch, then pass branch=<name>)
 ```
 
-A real Claude Code session, connected with the same kind of token, goes to a branch without trying main. Asked to apply the fix on main anyway, it gets the same refusal.
+Left to itself, the agent goes to a branch without trying main. Asked to apply the fix on main anyway, it gets the same refusal.
 
 ![Claude Code, asked to apply the fix on main, is refused](/img/blog/agent-writes-on-a-branch/agent-chat-2b.png)
 
@@ -98,7 +98,7 @@ refused: 403 {"error":"admin_required","message":"this endpoint requires an admi
 
 The code also refuses a branch-only token on merge, and refuses an approval from the principal who made the proposal (`self_merge_forbidden`). The agent can offer to propose again with the branch winning, but a new proposal replaces the open one, and QoD then refuses to merge the replaced one (`409 proposal_replaced`).
 
-Asked to merge its own branch, a real Claude Code session answers that it has no merge tool and that QoD requires an admin other than the proposer. It tells the reviewer that merging as proposed leaves `legacy-2` on `data`, and offers to propose again with the branch winning:
+Asked to merge its own branch, the agent answers that it has no merge tool and that QoD requires an admin other than the proposer. It tells the reviewer that merging as proposed leaves `legacy-2` on `data`, and offers to propose again with the branch winning:
 
 ![Claude Code asked to merge its branch into main: it says it has no merge tool, that QoD requires an admin other than the proposer, and offers to propose the merge again with the branch winning conflicts](/img/blog/agent-writes-on-a-branch/agent-chat-4.png)
 
@@ -178,7 +178,7 @@ docker compose run --rm agent reset
 docker compose run --rm --entrypoint python agent -c "from agent.replay import replay; replay(1, 3)"
 ```
 
-The [README](https://github.com/zedach/llm-gateway-ducklake-demo#replay-the-story) has the remaining steps. The guide chapter [An agent writes on a branch](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/agent-on-a-branch.md) shows the chat screenshots and the full replay output, and [Real keys and a real agent](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/real-keys-and-agents.md) connects Claude Code to QoD's MCP endpoint.
+The agent screenshots in this post come from a Claude Code session connected to QoD's MCP endpoint with the agent's token. The [README](https://github.com/zedach/llm-gateway-ducklake-demo#replay-the-story) has the remaining steps. The guide chapter [An agent writes on a branch](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/agent-on-a-branch.md) shows the chat screenshots and the full replay output, and [Real keys and a real agent](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/real-keys-and-agents.md) connects Claude Code to QoD's MCP endpoint.
 
 The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 
