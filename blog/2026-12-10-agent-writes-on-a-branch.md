@@ -65,10 +65,9 @@ The agent reaches QoD through its [MCP server](https://docs.starlake.ai/qod/conn
 
 Its token is a [personal access token](https://docs.starlake.ai/qod/connecting/authenticating#personal-access-token), created with the [QoD CLI](https://docs.starlake.ai/qod/cli). Sign in as `agent` first, then create the token with the [branch-only flag](https://docs.starlake.ai/qod/operating/branching#keeping-agents-off-main). `qod login` asks for the password.
 
-```bash
-qod login --url http://localhost:20900 --username agent --tenant acme
-qod auth pat create --name agent --branch-only
-```
+![The qod CLI: qod login as agent on tenant acme, then qod auth pat create with the name agent and the branch-only flag, which prints the token id and the token value, masked here](/img/blog/agent-writes-on-a-branch/qod-pat-create.png)
+
+The token is printed this once. `qod auth pat list` never shows it.
 
 `ops` first asks the agent which keys have spend but no team. The agent answers with a read query through QoD: `legacy-1` and `legacy-2`.
 
