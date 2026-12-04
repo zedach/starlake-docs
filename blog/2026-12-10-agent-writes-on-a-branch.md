@@ -16,7 +16,13 @@ This post follows the fix step by step, in a demo that runs on your machine with
 
 ACME's teams call LLMs through one gateway, [LiteLLM](https://github.com/BerriAI/litellm). Every call is logged: the API key, the model, the tokens and the cost.
 
-The logs land in DuckLake, served by QoD, through the `litellm-ducklake-sink` callback from [our earlier post on LiteLLM telemetry in DuckLake](https://blog.starlake.ai/litellm-ducklake-sink). Starflow turns them into spend per team, budget burn and cost anomalies. Superset draws the charts.
+![The components of the demo: LiteLLM writes to QoD over Flight SQL, Starflow reads and writes over Flight SQL every two minutes, Superset reads over Flight SQL as the signed-in user, the agent uses MCP with a branch-only token, and ops uses the QoD console and CLI over REST. QoD applies grants, row policies and author stamping, and serves branches, tokens and merges. DuckLake keeps its catalog in Postgres and its Parquet files in S3 storage](/img/blog/agent-writes-on-a-branch/diagram-architecture.svg)
+
+The logs land in DuckLake, served by QoD, through the `litellm-ducklake-sink` callback from [our earlier post on LiteLLM telemetry in DuckLake](https://blog.starlake.ai/litellm-ducklake-sink).
+
+Every two minutes, [Starflow](https://docs.starlake.ai/starflow) reads the raw calls and writes modeled tables: spend per team, budget burn and cost anomalies. [Superset](https://superset.apache.org/) draws the charts.
+
+Each of them connects to QoD as its own principal, over Arrow Flight SQL. The agent and `ops` enter the story later: the agent over MCP, `ops` through the QoD console and the CLI, over REST.
 
 Two reference tables say who owns what:
 

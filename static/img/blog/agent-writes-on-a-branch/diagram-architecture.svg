@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" role="img" aria-labelledby="t d" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">The components of the demo and how they reach QoD</title>
+  <desc id="d">Five clients on the left. LiteLLM writes over Flight SQL, Starflow reads and writes over Flight SQL every two minutes, Superset reads over Flight SQL as the signed-in user, the agent uses MCP with a branch-only token, and ops uses the QoD console and CLI over REST. In the middle, QoD has a Flight SQL edge in front of its DuckDB nodes, with grants, row policies and author stamping, and an MCP and REST endpoint for branches, tokens and merges. On the right, DuckLake keeps its catalog in Postgres and its Parquet files in S3 storage.</desc>
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f5fae"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f97316"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="800" height="400" rx="12" fill="#fafaf7"/>
+
+  <!-- zones -->
+  <rect x="20" y="38" width="205" height="350" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="34" y="62" font-size="13" font-weight="700" fill="#334155">Clients</text>
+  <rect x="300" y="38" width="290" height="350" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="314" y="62" font-size="13" font-weight="700" fill="#334155">Quack on Demand</text>
+  <rect x="640" y="38" width="140" height="350" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="652" y="62" font-size="13" font-weight="700" fill="#334155">DuckLake</text>
+
+  <!-- clients -->
+  <rect x="32" y="75" width="181" height="52" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="44" y="97" font-size="14" font-weight="700" fill="#0f172a">LiteLLM</text>
+  <text x="44" y="115" font-size="12" fill="#475569">gateway + DuckLake sink</text>
+  <rect x="32" y="137" width="181" height="52" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="44" y="159" font-size="14" font-weight="700" fill="#0f172a">Starflow</text>
+  <text x="44" y="177" font-size="12" fill="#475569">transforms, every 2 min</text>
+  <rect x="32" y="199" width="181" height="52" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="44" y="221" font-size="14" font-weight="700" fill="#0f172a">Superset</text>
+  <text x="44" y="239" font-size="12" fill="#475569">dashboards, as the user</text>
+  <rect x="32" y="261" width="181" height="52" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="44" y="283" font-size="14" font-weight="700" fill="#0f172a">Agent</text>
+  <text x="44" y="301" font-size="12" fill="#475569">branch-only token</text>
+  <rect x="32" y="323" width="181" height="52" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+  <text x="44" y="345" font-size="14" font-weight="700" fill="#0f172a">ops</text>
+  <text x="44" y="363" font-size="12" fill="#475569">QoD console, CLI</text>
+
+  <!-- QoD -->
+  <rect x="312" y="75" width="266" height="176" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="326" y="99" font-size="14" font-weight="700" fill="#0f172a">Flight SQL edge</text>
+  <text x="326" y="127" font-size="13" font-weight="700" fill="#0f172a">DuckDB nodes</text>
+  <text x="326" y="149" font-size="12" fill="#475569">grants and row policies,</text>
+  <text x="326" y="167" font-size="12" fill="#475569">for every principal</text>
+  <text x="326" y="195" font-size="12" fill="#475569">author stamping</text>
+  <text x="326" y="213" font-size="12" fill="#475569">on each commit</text>
+  <rect x="312" y="261" width="266" height="114" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="326" y="285" font-size="14" font-weight="700" fill="#0f172a">MCP and REST</text>
+  <text x="326" y="309" font-size="12" fill="#475569">branches, tokens,</text>
+  <text x="326" y="327" font-size="12" fill="#475569">merge proposals and merges</text>
+
+  <!-- DuckLake -->
+  <rect x="650" y="110" width="118" height="80" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="662" y="140" font-size="14" font-weight="700" fill="#0f172a">Postgres</text>
+  <text x="662" y="160" font-size="12" fill="#475569">catalog,</text>
+  <text x="662" y="177" font-size="12" fill="#475569">snapshots</text>
+  <rect x="650" y="236" width="118" height="80" rx="8" fill="#ffffff" stroke="#1f5fae" stroke-width="2"/>
+  <text x="662" y="266" font-size="14" font-weight="700" fill="#0f172a">S3 storage</text>
+  <text x="662" y="286" font-size="12" fill="#475569">Parquet files</text>
+
+  <!-- client edges -->
+  <line x1="213" y1="101" x2="310" y2="101" stroke="#1f5fae" stroke-width="2" marker-end="url(#ab)"/>
+  <text x="262" y="94" font-size="11" fill="#1f5fae" text-anchor="middle">Flight SQL</text>
+  <line x1="215" y1="163" x2="310" y2="163" stroke="#1f5fae" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ab)"/>
+  <text x="262" y="156" font-size="11" fill="#1f5fae" text-anchor="middle">Flight SQL</text>
+  <line x1="215" y1="225" x2="312" y2="225" stroke="#1f5fae" stroke-width="2" marker-start="url(#ab)"/>
+  <text x="262" y="218" font-size="11" fill="#1f5fae" text-anchor="middle">Flight SQL</text>
+  <line x1="215" y1="287" x2="310" y2="287" stroke="#f97316" stroke-width="2" marker-start="url(#ao)" marker-end="url(#ao)"/>
+  <text x="262" y="280" font-size="11" fill="#c2410c" text-anchor="middle">MCP</text>
+  <line x1="215" y1="349" x2="310" y2="349" stroke="#64748b" stroke-width="2" marker-start="url(#ag)" marker-end="url(#ag)"/>
+  <text x="262" y="342" font-size="11" fill="#475569" text-anchor="middle">REST</text>
+
+  <!-- QoD to DuckLake -->
+  <line x1="592" y1="213" x2="638" y2="213" stroke="#1f5fae" stroke-width="2" marker-start="url(#ab)" marker-end="url(#ab)"/>
+</svg>
