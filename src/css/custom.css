@@ -185,7 +185,7 @@ h1, h2, h3, h4 {
 .markdown > ul,
 .markdown > ol,
 .markdown > blockquote,
-.markdown > .admonition,
+.markdown > .theme-admonition,
 .markdown header > p {
   max-width: 72ch;
 }
