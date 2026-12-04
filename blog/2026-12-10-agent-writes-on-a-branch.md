@@ -98,6 +98,10 @@ refused: 403 {"error":"admin_required","message":"this endpoint requires an admi
 
 The code also refuses a branch-only token on merge, and refuses an approval from the principal who made the proposal (`self_merge_forbidden`). The agent can offer to propose again with the branch winning, but a new proposal replaces the open one, and QoD then refuses to merge the replaced one (`409 proposal_replaced`).
 
+Asked to merge its own branch, a real Claude Code session answers that it has no merge tool and that QoD requires an admin other than the proposer. It tells the reviewer that merging as proposed leaves `legacy-2` on `data`, and offers to propose again with the branch winning:
+
+![Claude Code asked to merge its branch into main: it says it has no merge tool, that QoD requires an admin other than the proposer, and offers to propose the merge again with the branch winning conflicts](/img/blog/agent-writes-on-a-branch/agent-chat-4.png)
+
 `ops` opens the QoD console, tenant `acme`, **Branches**. The console shows the changed rows, who proposed, the merge as proposed with its one cell conflict, and the open merge request by `agent`, with merge and discard actions.
 
 ![The Branches tab of the QoD console as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
