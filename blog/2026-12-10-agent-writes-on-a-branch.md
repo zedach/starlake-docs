@@ -163,7 +163,7 @@ A proposal describes the state when it was made. Had the agent proposed before `
 
 The agent cannot merge. QoD's MCP endpoint has no merge tool, on purpose.
 
-A merge goes through REST or the CLI. Only an admin can merge, and it must be a different principal than the proposer. With the agent's token, the CLI merge gets `403 admin_required`:
+A merge goes through REST or the CLI. Only an admin can merge, and it must be [a different principal than the proposer](https://docs.starlake.ai/qod/operating/branching#lifecycle). With the agent's token, the CLI merge gets `403 admin_required`:
 
 ![The qod CLI run with the branch-only token of the agent: qod branch merge on agent-attribution-fix fails with error 403 admin_required, this endpoint requires an admin session, and exit code 1](/img/blog/agent-writes-on-a-branch/qod-merge-refused.png)
 
