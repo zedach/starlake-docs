@@ -153,6 +153,10 @@ Computing the proposal writes nothing to either catalog. It runs on a throwaway 
 
 The merge reads the stored policy, not the request. Without a policy, any row conflict refuses the merge.
 
+In the QoD console, the proposal shows its counts, its one cell conflict and the stored policy, spelled out:
+
+![The proposal in the QoD console: analytics.key_team_map merged cell by cell because main changed it too, 2 rows to update and 1 conflict on 1 cell, the stored policy main wins every row conflict, and the merge request proposed by agent](/img/blog/agent-writes-on-a-branch/qod-proposal-policy.png)
+
 A proposal describes the state when it was made. Had the agent proposed before `ops` changed `legacy-2`, merging that proposal would have been refused (`409 conflicts_changed`). A new proposal would have shown the conflict.
 
 ## A person reviews and merges
