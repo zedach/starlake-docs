@@ -175,7 +175,7 @@ Asked to merge its own branch, the agent answers that it has no merge tool and t
 
 A new proposal would replace the open one. QoD would then refuse to merge the replaced one (`409 proposal_replaced`).
 
-Bytebase handles transactional databases this way: the agent gets no credential, and its `UPDATE` becomes a change request that a person reviews and approves.[^bytebase] Here the request is a branch with the change already written, which `ops` has already seen in the preview dashboard.
+`ops` reviews the change itself, already written on the branch and already seen in the preview dashboard.
 
 `ops` opens the [QoD console](https://docs.starlake.ai/qod/operating/admin-ui#branches), tenant `acme`, **Branches**. It shows the changed rows, who proposed, the merge as proposed with its one cell conflict, and the open merge request by `agent`, with merge and discard actions.
 
@@ -248,4 +248,3 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 - The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
 
 [^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
-[^bytebase]: Bytebase, [Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md). Bytebase backs up the rows the change affects first.
