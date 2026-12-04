@@ -54,7 +54,9 @@ So the agent creates a branch, `agent-attribution-fix`, and writes there. On the
 
 ![What a QoD branch copies and what it reads in place: the branch catalog in Postgres is a copy of the metadata tables of the main catalog, it reads the Parquet files of main in place and writes new files under its own prefix, and the branch has its own pool of DuckDB nodes](/img/blog/agent-writes-on-a-branch/diagram-branch-copy.svg)
 
-**Who wrote what.** The server puts the agent's name on the commit. It knows the principal behind the token and, for each write, prepends `ducklake_set_commit_message` with `tenant:acme/user:agent` to the same transaction. The DuckLake ledger names the agent, and no shared service account sits in between.
+**Who wrote what.** The server puts the agent's name on the commit. It knows the principal behind the token and, for each write, prepends `ducklake_set_commit_message` with `tenant:acme/user:agent` to the same transaction. The DuckLake ledger names the agent, and no shared service account sits in between. The snapshot history of the branch database in the QoD console shows it:
+
+![The Snapshots panel of the branch database in the QoD console, filtered on analytics.key_team_map: the latest snapshot has the author tenant:acme/user:agent and the message flightsql update](/img/blog/agent-writes-on-a-branch/qod-snapshot-author.png)
 
 A second Superset connection, **LLM gateway (branch preview)**, reads the branch instead of main. `ops` opens it and sees the `unattributed` bar gone, with `legacy-1` under support and `legacy-2` under product. The production dashboard has not moved.
 
