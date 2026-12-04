@@ -14,7 +14,7 @@ This post follows the fix step by step, in a demo that runs on your machine with
 
 ## The context: LLM spend per team
 
-ACME's teams call LLMs through one gateway, LiteLLM. Every call is logged: the API key, the model, the tokens and the cost.
+ACME's teams call LLMs through one gateway, [LiteLLM](https://github.com/BerriAI/litellm). Every call is logged: the API key, the model, the tokens and the cost.
 
 The logs land in DuckLake, served by QoD, through the `litellm-ducklake-sink` callback from [our earlier post on LiteLLM telemetry in DuckLake](https://blog.starlake.ai/litellm-ducklake-sink). Starflow turns them into spend per team, budget burn and cost anomalies. Superset draws the charts.
 
