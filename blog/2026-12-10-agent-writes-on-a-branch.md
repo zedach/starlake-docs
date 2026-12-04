@@ -14,7 +14,7 @@ I built a demo around this story, set in a fictional company, acme. It runs on y
 
 ![A timeline: the update by the agent on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
 
-The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://github.com/starlake-ai/qod) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source.
+The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://docs.starlake.ai/qod/introduction) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source.
 
 ## Two API keys with no team
 
@@ -28,7 +28,7 @@ The path behind that dashboard comes from [our earlier post on LiteLLM telemetry
 
 ## The server refuses the agent's first write
 
-acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with the QoD CLI, signed in as `agent`, and a branch-only flag:
+acme's platform has a few [principals](https://docs.starlake.ai/qod/concepts/tenancy) in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its [MCP server](https://docs.starlake.ai/qod/connecting/mcp), the set of tools a program can call, and its [personal access token](https://docs.starlake.ai/qod/connecting/authenticating#personal-access-token) is minted with the [QoD CLI](https://docs.starlake.ai/qod/cli), signed in as `agent`, and a [branch-only flag](https://docs.starlake.ai/qod/operating/branching#keeping-agents-off-main):
 
 ```bash
 qod auth pat create --name agent --branch-only
@@ -42,7 +42,7 @@ Then `ops` asks it to fix the attribution directly on main. The agent's `UPDATE`
 
 ![Claude Code asked to apply the fix on main directly: the QoD call fails with access denied: write_requires_branch: this token may only write on a branch (create_branch, then pass branch=name), and the agent says nothing on main has changed](/img/blog/agent-writes-on-a-branch/agent-chat-refused.png)
 
-**Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the agent uses, the QoD manager classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
+**Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the agent uses, the [QoD manager](https://docs.starlake.ai/qod/concepts/architecture) classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
 
 Tiger Data's advice on agents and production databases makes the same point: the database, not the client, should enforce the controls.[^tiger]
 
@@ -50,7 +50,7 @@ Tiger Data's advice on agents and production databases makes the same point: the
 
 So the agent creates a branch, `agent-attribution-fix`, and writes there. On the branch it reads each key owner's team from `analytics.people` and updates two rows: `legacy-1` goes to `support`, `legacy-2` to `product`.
 
-**What a branch is.** lakeFS describes a zero-copy branch of production for each agent on object storage, with its changes isolated until an explicit merge.[^lakefs-sandbox] In QoD the branch is a DuckLake database. A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's cleanup of orphaned files cannot see them. The branch gets its own pool of DuckDB nodes. It always forks from the head of main.
+**What a branch is.** lakeFS describes a zero-copy branch of production for each agent on object storage, with its changes isolated until an explicit merge.[^lakefs-sandbox] In QoD the branch is a writable, [zero-copy clone of the DuckLake database](https://docs.starlake.ai/qod/operating/branching#how-a-branch-is-built). A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's [cleanup of orphaned files](https://docs.starlake.ai/qod/operating/maintenance) cannot see them. The branch gets its own [pool](https://docs.starlake.ai/qod/operating/pools-cohorts) of DuckDB nodes. It always forks from the head of main.
 
 ![What a QoD branch copies and what it reads in place: the branch catalog in Postgres is a copy of the metadata tables of the main catalog, it reads the Parquet files of main in place and writes new files under its own prefix, and the branch has its own pool of DuckDB nodes](/img/blog/agent-writes-on-a-branch/diagram-branch-copy.svg)
 
@@ -74,11 +74,11 @@ The agent proposes the merge, asking that conflicts be resolved in favour of mai
 
 ![Claude Code after proposing the merge: the proposal reports one cell conflict on team_id for legacy-2, main has data while the branch has product, and the agent suggests asking ops whether data is intentional](/img/blog/agent-writes-on-a-branch/agent-chat-3.png)
 
-In the QoD console, the row diff of `analytics.key_team_map` shows the branch side of the same change: the two updates the agent made, from `null` to `support` for `legacy-1` and from `null` to `product` for `legacy-2`.
+In the [QoD console](https://docs.starlake.ai/qod/operating/admin-ui#branches), the row diff of `analytics.key_team_map` shows the branch side of the same change: the two updates the agent made, from `null` to `support` for `legacy-1` and from `null` to `product` for `legacy-2`.
 
 ![The QoD console row diff of analytics.key_team_map on the agent branch: legacy-1 goes from null to support and legacy-2 from null to product](/img/blog/agent-writes-on-a-branch/qod-branch-diff.png)
 
-**How the conflict is found.** QoD compares three states of the table: the one at the fork, the branch and main, with rows matched by DuckLake's `rowid`. A cell is in conflict when both sides changed it, to different values. A cell changed by one side only merges without a word. Computing the proposal writes nothing to either catalog: it runs on a throwaway node and stores counts and row ids, never cell values.
+**How the conflict is found.** QoD [compares three states of the table](https://docs.starlake.ai/qod/operating/branching#three-way-merge): the one at the fork, the branch and main, with rows matched by DuckLake's `rowid`. A cell is in conflict when both sides changed it, to different values. A cell changed by one side only merges without a word. Computing the proposal writes nothing to either catalog: it runs on a throwaway node and stores counts and row ids, never cell values.
 
 lakeFS describes a review before a change goes live that works on objects: a diff of the objects added, modified or deleted, and pre-merge hooks for schema checks, data quality tests and row counts.[^lakefs-verify] QoD compares rows and cells, so the reviewer is told which cell both sides changed.
 
@@ -108,7 +108,7 @@ Bytebase handles transactional databases this way: the agent gets no credential,
 
 ![The Branches tab of the QoD console as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
 
-`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `tenant:acme/user:ops`, with the message `merge branch agent-attribution-fix [<proposal id>] proposed by agent`, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before.
+`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `tenant:acme/user:ops`, with the message `merge branch agent-attribution-fix [<proposal id>] proposed by agent`, and a tag for the merge. `legacy-2` keeps the person's `data`, and [time travel](https://docs.starlake.ai/qod/concepts/catalogs#snapshots-and-time-travel) still reads the map as it was before.
 
 ![The Branches tab of the QoD console after the merge: the new snapshot on main and the merge tag](/img/blog/agent-writes-on-a-branch/qod-merged.png)
 
@@ -122,14 +122,14 @@ On reload, the production dashboard has no `unattributed` bar: `legacy-1` counts
 
 The server took three decisions in this story. A branch-only token cannot write main, and the refusal comes from QoD before the statement runs. The agent can only propose, because QoD exposes no merge to its token, on MCP or on REST. And every snapshot names whoever made it: `agent` on the branch, `ops` on the merge, with the proposer in the merge message.
 
-The same logic applies to the people. Superset signs each user in as their own QoD principal with a short-lived token, and QoD applies that principal's grants and row policies. A support lead sees the support team's rows only. A notebook or a SQL client logged in as the same user gets the same rows, because no filter lives in Superset.
+The same logic applies to the people. Superset signs each user in as their own QoD principal with a short-lived token, and QoD applies that principal's [grants and row policies](https://docs.starlake.ai/qod/duckdb/access-control). A support lead sees the support team's rows only. A notebook or a SQL client logged in as the same user gets the same rows, because no filter lives in Superset.
 
 For a data platform team, the agent needed no special mode: it is one more principal with narrower grants and a flag. For a team building on agents, the same flag is how an agent proposes changes to data it does not own.
 
 Three limits:
 
 - Stamping an ordinary write with its author is on by default, and an operator can switch it off. If the stamping step fails, the write goes through without a stamp and QoD logs a warning. The merge sets its own message inside its own transaction.
-- I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw Flight SQL connection holding such a token.
+- I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw [Flight SQL](https://docs.starlake.ai/qod/duckdb/flight-sql-server) connection holding such a token.
 - It is a demo: mock model answers, one fictional company in one tenant, TLS off inside Compose, demo passwords, transforms every two minutes. The [known limits](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/known-limits.md) and the [production notes](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/production.md) list the rest.
 
 ## Run it yourself
@@ -153,6 +153,7 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 
 - Demo: https://github.com/zedach/llm-gateway-ducklake-demo
 - Quack on Demand: https://github.com/starlake-ai/qod
+- QoD documentation: https://docs.starlake.ai/qod/introduction
 - The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
 
 [^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
