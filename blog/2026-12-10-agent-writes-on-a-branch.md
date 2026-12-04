@@ -100,8 +100,6 @@ The branch also gets its own [pool](https://docs.starlake.ai/qod/operating/pools
 
 ![What a QoD branch copies and what it reads in place: the branch catalog in Postgres is a copy of the metadata tables of the main catalog, it reads the Parquet files of main in place and writes new files under its own prefix, and the branch has its own pool of DuckDB nodes](/img/blog/agent-writes-on-a-branch/diagram-branch-copy.svg)
 
-lakeFS describes the same pattern on object storage: a zero-copy branch of production for each agent, with its changes isolated until an explicit merge.[^lakefs-sandbox]
-
 **Who wrote what.** The server puts the agent's name on each commit.
 
 It knows the principal behind the token. For each write, it prepends `ducklake_set_commit_message` with `tenant:acme/user:agent` to the same transaction.
@@ -148,8 +146,6 @@ A cell changed by one side only merges without a word. That is `legacy-1`.
 A cell changed by both sides, to different values, is a conflict. That is `legacy-2`.
 
 Computing the proposal writes nothing to either catalog. It runs on a throwaway node and stores counts and row ids, never cell values.
-
-lakeFS shows the reviewer which objects were added, modified or deleted.[^lakefs-verify] A QoD branch is a DuckLake database, so the merge works on its rows and can name the cell both sides changed.
 
 **The policy travels with the proposal.** The conflict policy, `main` or `branch`, is chosen when the agent proposes, and it is stored with the proposal.
 
@@ -247,6 +243,4 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 
 [^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
 [^tiger]: Tiger Data, [Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access). Other practices it lists: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a person in the loop for writes and schema changes, and a log of what the agent runs.
-[^lakefs-sandbox]: lakeFS, [Agentic data sandbox](https://lakefs.io/blog/agentic-data-sandbox/).
-[^lakefs-verify]: lakeFS, [Trust but verify agent data access](https://lakefs.io/blog/trust-but-verify-agent-data-access/).
 [^bytebase]: Bytebase, [Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md). Bytebase backs up the rows the change affects first.
