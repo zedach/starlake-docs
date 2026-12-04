@@ -80,8 +80,6 @@ The DuckDB node checks again, on the query plan DuckDB bound, with the same mess
 
 A token minted from a branch-only token inherits the flag. A child can tighten a restriction, never loosen it.
 
-Tiger Data's advice on agents and production databases makes the same point: the database, not the client, should enforce the controls.[^tiger]
-
 ## Main is refused? The agent works on a branch
 
 So the agent creates a branch, `agent-attribution-fix`, and writes there. It reads each key owner's team in `analytics.people`, then updates two rows: `legacy-1` goes to `support`, `legacy-2` to `product`.
@@ -240,5 +238,4 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 - The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
 
 [^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
-[^tiger]: Tiger Data, [Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access). Other practices it lists: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a person in the loop for writes and schema changes, and a log of what the agent runs.
 [^bytebase]: Bytebase, [Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md). Bytebase backs up the rows the change affects first.
