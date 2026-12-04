@@ -195,7 +195,7 @@ The merge is one transaction. Main gets one new snapshot, authored by `tenant:ac
 
 **What guards the merge commit.** Between the check and the commit, someone could write to main.
 
-A Postgres trigger on the catalog's `ducklake_snapshot_changes` table closes that window. It rejects the merge commit if a table being merged has moved past the main snapshot that was validated.
+A [Postgres trigger](https://github.com/starlake-ai/qod/blob/v0.15.3/src/main/scala/ai/starlake/quack/ondemand/branch/MergeFence.scala) on the catalog's `ducklake_snapshot_changes` table closes that window. It rejects the merge commit if a table being merged has moved past the main snapshot that was validated.
 
 Postgres serializes snapshot ids through the primary key, so the check and the commit are atomic.
 
