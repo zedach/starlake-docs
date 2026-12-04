@@ -70,6 +70,12 @@ Ben's move is a fact about the world that no table holds yet. The agent did the 
 
 The agent proposes the merge, asking that conflicts be resolved in favour of main. The proposal reports two rows to update in `analytics.key_team_map` and one cell conflict, on the `team_id` of `legacy-2`. The merge would set `legacy-1` to `support` and leave `legacy-2` on the person's `data`. The agent notes that `analytics.people` puts that key's owner in `product` and leaves the call to the reviewer.
 
+![Claude Code after proposing the merge: the proposal reports one cell conflict on team_id for legacy-2, main has data while the branch has product, and the agent suggests asking ops whether data is intentional](/img/blog/agent-writes-on-a-branch/agent-chat-3.png)
+
+In the QoD console, the row diff of `analytics.key_team_map` shows the branch side of the same change: the two updates the agent made, from `null` to `support` for `legacy-1` and from `null` to `product` for `legacy-2`.
+
+![The QoD console row diff of analytics.key_team_map on the agent branch: legacy-1 goes from null to support and legacy-2 from null to product](/img/blog/agent-writes-on-a-branch/qod-branch-diff.png)
+
 **How the conflict is found.** QoD compares three states of the table: the one at the fork, the branch and main, with rows matched by DuckLake's `rowid`. A cell is in conflict when both sides changed it, to different values. A cell changed by one side only merges without a word. Computing the proposal writes nothing to either catalog: it runs on a throwaway node and stores counts and row ids, never cell values.
 
 The conflict policy, `main` or `branch`, is chosen when the agent proposes and is stored with the proposal. The merge reads the stored policy, not the request. Without a policy, any row conflict refuses the merge.
