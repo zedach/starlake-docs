@@ -18,7 +18,7 @@ The rest of this post follows that timeline. After each step it opens the box an
 
 ## Two API keys with no team
 
-acme is a fictional company. It sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`.
+acme is a fictional company. It sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`. A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend, and treats every empty ownership field as an exception to fix.[^finops]
 
 ![The LLM gateway dashboard signed in to Superset as admin: the spend by team chart has an unattributed bar, and the keys legacy-1 and legacy-2 are listed as unattributed](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
@@ -46,11 +46,13 @@ Left to itself, the agent goes to a branch without trying main. Asked to apply t
 
 **Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the agent uses, the QoD manager classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
 
+Tiger Data's advice on agents and production databases makes the same point: the database, not the client, should enforce the controls.[^tiger]
+
 ## A branch copies the catalog, not the data
 
 So the agent creates a branch, `agent-attribution-fix`, and writes there. On the branch it reads each key owner's team from `analytics.people` and updates two rows: `legacy-1` goes to `support`, `legacy-2` to `product`.
 
-**What a branch is.** A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's cleanup of orphaned files cannot see them. The branch gets its own pool of DuckDB nodes. It always forks from the head of main.
+**What a branch is.** lakeFS describes a zero-copy branch of production for each agent on object storage, with its changes isolated until an explicit merge.[^lakefs-sandbox] In QoD the branch is a DuckLake database. A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's cleanup of orphaned files cannot see them. The branch gets its own pool of DuckDB nodes. It always forks from the head of main.
 
 **Who wrote what.** The server puts the agent's name on the commit. It knows the principal behind the token and, for each write, prepends `ducklake_set_commit_message` with `tenant:acme/user:agent` to the same transaction. The DuckLake ledger names the agent, and no shared service account sits in between.
 
@@ -78,6 +80,8 @@ In the QoD console, the row diff of `analytics.key_team_map` shows the branch si
 
 **How the conflict is found.** QoD compares three states of the table: the one at the fork, the branch and main, with rows matched by DuckLake's `rowid`. A cell is in conflict when both sides changed it, to different values. A cell changed by one side only merges without a word. Computing the proposal writes nothing to either catalog: it runs on a throwaway node and stores counts and row ids, never cell values.
 
+lakeFS describes a review before a change goes live that works on objects: a diff of the objects added, modified or deleted, and pre-merge hooks for schema checks, data quality tests and row counts.[^lakefs-verify] QoD compares rows and cells, so the reviewer is told which cell both sides changed.
+
 The conflict policy, `main` or `branch`, is chosen when the agent proposes and is stored with the proposal. The merge reads the stored policy, not the request. Without a policy, any row conflict refuses the merge.
 
 A proposal describes the state when it was made. Had the agent proposed before `ops` changed `legacy-2`, merging that proposal would have been refused (`409 conflicts_changed`) and a new one would have shown the conflict.
@@ -97,6 +101,8 @@ The code also refuses a branch-only token on merge, and refuses an approval from
 Asked to merge its own branch, the agent answers that it has no merge tool and that QoD requires an admin other than the proposer. It tells the reviewer that merging as proposed leaves `legacy-2` on `data`, and offers to propose again with the branch winning:
 
 ![Claude Code asked to merge its branch into main: it says it has no merge tool, that QoD requires an admin other than the proposer, and offers to propose the merge again with the branch winning conflicts](/img/blog/agent-writes-on-a-branch/agent-chat-4.png)
+
+Bytebase handles transactional databases this way: the agent gets no credential, and its `UPDATE` becomes a change request that a person reviews and approves.[^bytebase] Here the request is a branch with the change already written, which `ops` has already seen in the preview dashboard.
 
 `ops` opens the QoD console, tenant `acme`, **Branches**. The console shows the changed rows, who proposed, the merge as proposed with its one cell conflict, and the open merge request by `agent`, with merge and discard actions.
 
@@ -126,37 +132,6 @@ Three limits:
 - I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw Flight SQL connection holding such a token.
 - It is a demo: mock model answers, one fictional company in one tenant, TLS off inside Compose, demo passwords, transforms every two minutes. The [known limits](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/known-limits.md) and the [production notes](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/production.md) list the rest.
 
-## What already exists
-
-Putting an agent on a branch is not new, and we did not invent it. Before writing this up we read what others have published, on three subjects: agents and data branches, agents and databases, and LLM spend tracking.
-
-**Agents and data branches**
-
-- **lakeFS** gives each agent a zero-copy branch of production data, and changes stay isolated until an explicit merge ([Agentic data sandbox](https://lakefs.io/blog/agentic-data-sandbox/)). It lists human approval for high-risk changes among its good practices and branch-scoped credentials as an Enterprise capability. A second post describes review before a change goes live and pre-merge hooks for schema checks, data quality tests, row count comparisons and business rules ([Trust but verify agent data access](https://lakefs.io/blog/trust-but-verify-agent-data-access/)). The diff it describes lists the objects added, modified or deleted.
-- **BranchBench** is a Columbia University benchmark of branching databases for agent workloads, comparing Neon, DoltgreSQL, Tiger Data, Xata and PostgreSQL. It concludes that no current system supports the representative workloads at scale ([BranchBench: Aligning Database Branching with Agentic Demands](https://arxiv.org/html/2604.17180v1)). It is about transactional databases, not lakehouses.
-
-**Agents and databases**
-
-The advice for transactional databases converges, and it matches what this post describes:
-
-- **Bytebase** gives the agent no credential. Its `UPDATE` becomes a change request with a SQL review and an approval by a person, and the rows it affects are backed up first ([Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md)).
-- **Tiger Data** lists six practices: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a human in the loop for writes and schema changes, and a log of what the agent runs. It adds that the database, not the client, should enforce the controls ([Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access)).
-- **Mads Hansen** argues that an agent should prepare a write, with a dry run, the affected rows shown and an approval, and an audit trail: "The model can suggest. The runtime should enforce." ([AI agents should prepare database writes, not surprise production](https://dev.to/mads_hansen_27b33ebfee4c9/ai-agents-should-prepare-database-writes-not-surprise-production-464f)).
-- **GetPochi** starts with a read-only MCP server, then gives the agent a writable clone of the database. A reviewed migration is validated on the clone and applied to production by a person or an approved pipeline ([A safe way to let coding agents interact with your database](https://dev.to/getpochi/a-safe-way-to-let-coding-agents-interact-with-your-database-without-prod-write-access-49jm)).
-
-**LLM spend tracking**
-
-The unattributed spend of the story is a known problem. LiteLLM's documentation has the same vocabulary one level down: its reports and exports show a request with an empty API key under `unattributed` and one with a missing model under `unknown-model` ([Spend Tracking](https://docs.litellm.ai/docs/proxy/cost_tracking)). In the demo the gap is a key that exists but has no team. A FinOps guide describes that case, saying that shared keys and null project fields create unattributed spend, and that every null ownership field should be treated as an exception to fix ([How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn)). LiteLLM's reporting store is PostgreSQL, with other export destinations announced ([Unified Cost Accounting Engine](https://docs.litellm.ai/blog/cost-infrastructure-makeover)), and an IBM Community walkthrough keeps everything in PostgreSQL and the built-in dashboard ([Monitor your LLM usage and costs](https://community.ibm.com/community/user/blogs/wendy-munoz/2026/01/09/how-to-monitor-your-llm-usage-and-costs-using-lite)). None of the four mentions a lakehouse, or an agent correcting the attribution.
-
-We read blog posts, documentation pages and a paper, not every product's documentation, so a feature we did not find may still exist. We also found nothing specific on Reddit, Substack or Medium.
-
-What QoD adds here is narrower than the idea itself:
-
-- **A DuckLake lakehouse.** The branch is a zero-copy fork of a DuckLake database, and the same server that applies row policies to people applies the branch-only flag to the agent.
-- **A conflict report before the merge.** The proposal tells the reviewer that one cell, the `team_id` of `legacy-2`, was changed on both sides. The pages above describe hooks and object-level diffs. We did not find a cell-level conflict report in them.
-- **A merge that checks it is still current.** QoD refuses to merge a proposal computed before main moved, and a Postgres trigger refuses a merge commit that would land over newer data.
-- **Something you can run.** One command, mock data, no provider key, and a replay that prints a pass or fail line per step.
-
 ## Run it yourself
 
 From a clone of the repository, with Docker Compose v2.20 or later:
@@ -179,3 +154,9 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 - Demo: https://github.com/zedach/llm-gateway-ducklake-demo
 - Quack on Demand: https://github.com/starlake-ai/qod
 - The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
+
+[^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
+[^tiger]: Tiger Data, [Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access). Other practices it lists: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a person in the loop for writes and schema changes, and a log of what the agent runs.
+[^lakefs-sandbox]: lakeFS, [Agentic data sandbox](https://lakefs.io/blog/agentic-data-sandbox/).
+[^lakefs-verify]: lakeFS, [Trust but verify agent data access](https://lakefs.io/blog/trust-but-verify-agent-data-access/).
+[^bytebase]: Bytebase, [Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md). Bytebase backs up the rows the change affects first.
