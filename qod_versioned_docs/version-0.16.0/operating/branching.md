@@ -93,7 +93,7 @@ Mint the agent's personal access token with `--branch-only`:
 qod auth pat create --name agent --branch-only --database acme_tpch
 ```
 
-`INSERT`, `UPDATE`, `DELETE` and DDL on the live database are then refused with `write_requires_branch`; reads are unchanged, writes on any branch work, and every child token inherits the flag. A branch-only token cannot merge either, not even over REST where the merge endpoint exists: it gets 403 `branch_only_token`. Combined with the absence of a merge tool on MCP, the agent can only ever propose. This gate applies to MCP and REST callers; the raw FlightSQL wire has no token concept.
+`INSERT`, `UPDATE`, `DELETE` and DDL on the live database are then refused with `write_requires_branch`; reads are unchanged, writes on any branch work, and every child token inherits the flag. A branch-only token cannot merge either, not even over REST where the merge endpoint exists: it gets 403 `branch_only_token`. Combined with the absence of a merge tool on MCP, the agent can only ever propose. The flag holds wherever the token connects: MCP, REST and FlightSQL (see [Personal access token](../connecting/authenticating.md#personal-access-token)). The native Quack front door accepts no personal access token: it takes a password or an external JWT.
 
 The branch endpoints (create, changes, propose, merge, discard) act as the caller's own principal. A credential that resolves to no live session or PAT, such as a session that expired mid-request, is refused with 401 before the branch service runs, and a token whose `databases` axis does not name the branch's parent database is refused with 403 `token_scope`.
 
@@ -150,7 +150,7 @@ qod branch discard --tenant acme --db acme_tpch --branch feature-x
 - [ ] Set `QOD_BRANCH_MAX_PER_DATABASE` (default `20`) to what you accept: any principal who may connect to a pool of the database can create branches, and each one is a Postgres database and a pool of its own.
 - [ ] Set `QOD_BRANCH_ENABLED=false` on a manager that does not use branches.
 - [ ] Mint agents' tokens with `qod auth pat create --name <agent> --branch-only --drop-admin --database <db>`: writes on main are refused, the token cannot merge, and it acts as a plain member even when its owner is an admin (see [Keeping agents off main](#keeping-agents-off-main)).
-- [ ] Give an agent a token only, never a password: the branch-only restriction binds REST and MCP calls, while the FlightSQL and native DuckDB wires take a password and know nothing of tokens.
+- [ ] Give an agent a token only, never a password: the branch-only restriction binds what the token runs over MCP, REST and FlightSQL, while a password session, on FlightSQL or on the native Quack front door, carries no token restriction.
 - [ ] Merge from a reviewer's own admin account (`qod --profile reviewer branch merge ...`): a merge needs a tenant admin and is refused to the proposer (`self_merge_forbidden`), so an agent's proposal always takes a second person.
 
 See [Security hardening](./hardening.md) for how nodes enforce grants and policies, the same on a branch as on main.
