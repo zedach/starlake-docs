@@ -34,15 +34,15 @@ acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant ad
 qod auth pat create --name agent --branch-only
 ```
 
-`ops` asks the agent to attribute the unattributed spend. When the agent tries the direct route, an `UPDATE` on main, it is refused before it runs:
+`ops` first asks the agent which keys have spend but no team. The agent answers with a read query through QoD: `legacy-1` and `legacy-2`.
+
+![Claude Code asked which API keys have spend but no team: the agent runs a read query through QoD and finds legacy-1 and legacy-2, with their requests and spend](/img/blog/agent-writes-on-a-branch/agent-chat-1.png)
+
+Then `ops` asks it to attribute that spend. When the agent tries the direct route, an `UPDATE` on main, it is refused before it runs:
 
 ```text
 access denied: write_requires_branch: this token may only write on a branch (create_branch, then pass branch=<name>)
 ```
-
-Left to itself, the agent goes to a branch without trying main. Asked to apply the fix on main anyway, it gets the same refusal.
-
-![Claude Code, asked to apply the fix on main, is refused](/img/blog/agent-writes-on-a-branch/agent-chat-2b.png)
 
 **Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the agent uses, the QoD manager classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
 
@@ -51,6 +51,10 @@ Tiger Data's advice on agents and production databases makes the same point: the
 ## A branch copies the catalog, not the data
 
 So the agent creates a branch, `agent-attribution-fix`, and writes there. On the branch it reads each key owner's team from `analytics.people` and updates two rows: `legacy-1` goes to `support`, `legacy-2` to `product`.
+
+Asked afterwards to apply the same fix on main directly, the agent gets the same refusal. It leaves main unchanged and points to the branch, where the fix waits for a merge.
+
+![Claude Code asked to apply the fix on main directly: QoD refuses the write with write_requires_branch, main is unchanged, and the fix stays on the branch agent-attribution-fix](/img/blog/agent-writes-on-a-branch/agent-chat-2b.png)
 
 **What a branch is.** lakeFS describes a zero-copy branch of production for each agent on object storage, with its changes isolated until an explicit merge.[^lakefs-sandbox] In QoD the branch is a DuckLake database. A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's cleanup of orphaned files cannot see them. The branch gets its own pool of DuckDB nodes. It always forks from the head of main.
 
