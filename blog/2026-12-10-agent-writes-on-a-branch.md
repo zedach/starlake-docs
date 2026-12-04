@@ -80,11 +80,7 @@ In the QoD console, the row diff of `analytics.key_team_map` shows the branch si
 
 The conflict policy, `main` or `branch`, is chosen when the agent proposes and is stored with the proposal. The merge reads the stored policy, not the request. Without a policy, any row conflict refuses the merge.
 
-A proposal describes the state when it was made. Had the agent proposed before `ops` changed `legacy-2`, merging that proposal would have been refused and a new one would have shown the conflict:
-
-```text
-409 {"error":"conflicts_changed","message":"row conflicts the proposal did not show on: analytics.key_team_map; propose again"}
-```
+A proposal describes the state when it was made. Had the agent proposed before `ops` changed `legacy-2`, merging that proposal would have been refused (`409 conflicts_changed`) and a new one would have shown the conflict.
 
 The merge handles changes to rows and tables created or dropped whole. A table whose schema was altered on the branch is refused (`merge_unsupported`), and that is the main thing this does not do yet.
 
@@ -93,7 +89,7 @@ The merge handles changes to rows and tables created or dropped whole. A table w
 QoD's MCP endpoint has no merge tool, on purpose. A human approves, a different principal than the proposer, through REST or the CLI, and only an admin can. The agent's token gets `403 admin_required` on the REST merge endpoint:
 
 ```text
-refused: 403 {"error":"admin_required","message":"this endpoint requires an admin session"}
+403 {"error":"admin_required","message":"this endpoint requires an admin session"}
 ```
 
 The code also refuses a branch-only token on merge, and refuses an approval from the principal who made the proposal (`self_merge_forbidden`). The agent can offer to propose again with the branch winning, but a new proposal replaces the open one, and QoD then refuses to merge the replaced one (`409 proposal_replaced`).
