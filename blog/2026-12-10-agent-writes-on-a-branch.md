@@ -225,7 +225,7 @@ Four limits:
 
 - The merge handles changes to rows, and tables created or dropped whole. A table whose schema was altered on the branch is refused (`merge_unsupported`), and that is the main thing this does not do yet.
 - Stamping an ordinary write with its author is on by default, and an operator can [switch it off](https://docs.starlake.ai/qod/reference/configuration). If the stamping step fails, the write goes through without a stamp and QoD logs a warning. The merge sets its own message inside its own transaction.
-- I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw [Flight SQL](https://docs.starlake.ai/qod/duckdb/flight-sql-server) connection holding such a token.
+- The branch-only flag belongs to the token, so never give the agent a password. In QoD 0.15.3, which the demo runs, a token works on MCP and REST only. [Since QoD 0.16](https://docs.starlake.ai/qod/upgrading/to-0-16#personal-access-tokens-on-flightsql), it also connects on [Flight SQL](https://docs.starlake.ai/qod/duckdb/flight-sql-server), with its branch-only rule.
 - It is a demo: mock model answers, one fictional company in one tenant, TLS off inside Compose, demo passwords, transforms every two minutes. The [known limits](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/known-limits.md) and the [production notes](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/production.md) list the rest.
 
 ## Run it yourself
