@@ -12,7 +12,7 @@ I built a demo around this story. It runs on your machine with one Docker Compos
 
 <!-- truncate -->
 
-![A timeline: the agent's update on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
+![A timeline: the update by the agent on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
 
 The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://github.com/starlake-ai/qod) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source, the version the demo runs by default.
 
