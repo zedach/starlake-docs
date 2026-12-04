@@ -8,17 +8,17 @@ tags: [qod, ducklake, duckdb, llm, litellm, mcp, agents, governance]
 
 An AI agent prepared a fix to production data and never wrote to production. When it tried, the server refused. When it proposed the merge, the platform told a person that one cell had been changed on both sides, and only that person could approve it.
 
-I built a demo around this story, set in a fictional company, acme. It runs on your machine with one Docker Compose command, uses mock model answers and needs no provider key. If you run a data platform, it is about grants, branches and an audit trail on a lakehouse. If you build on agents, it is about how little the agent has to be trusted.
+I built a demo around this story, set in a fictional company, ACME. It runs on your machine with one Docker Compose command, uses mock model answers and needs no provider key. If you run a data platform, it is about grants, branches and an audit trail on a lakehouse. If you build on agents, it is about how little the agent has to be trusted.
 
 <!-- truncate -->
 
 ![A timeline: the update by the agent on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
 
-The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://docs.starlake.ai/qod/introduction) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source.
+The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://docs.starlake.ai/qod/introduction) (QoD), the DuckDB serving layer we built, does at that point. I checked those internals against the QoD 0.15.3 source.
 
 ## Two API keys with no team
 
-acme sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`. A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend, and treats every empty ownership field as an exception to fix.[^finops]
+ACME sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`. A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend, and treats every empty ownership field as an exception to fix.[^finops]
 
 ![The LLM gateway dashboard signed in to Superset as admin: the spend by team chart has an unattributed bar, and the keys legacy-1 and legacy-2 are listed as unattributed](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
@@ -28,9 +28,10 @@ The path behind that dashboard comes from [our earlier post on LiteLLM telemetry
 
 ## The server refuses the agent's first write
 
-acme's platform has a few [principals](https://docs.starlake.ai/qod/concepts/tenancy) in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its [MCP server](https://docs.starlake.ai/qod/connecting/mcp), the set of tools a program can call, and its [personal access token](https://docs.starlake.ai/qod/connecting/authenticating#personal-access-token) is minted with the [QoD CLI](https://docs.starlake.ai/qod/cli), signed in as `agent`, and a [branch-only flag](https://docs.starlake.ai/qod/operating/branching#keeping-agents-off-main):
+ACME's platform has a few [principals](https://docs.starlake.ai/qod/concepts/tenancy) in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its [MCP server](https://docs.starlake.ai/qod/connecting/mcp), the set of tools a program can call, and its [personal access token](https://docs.starlake.ai/qod/connecting/authenticating#personal-access-token) is minted with the [QoD CLI](https://docs.starlake.ai/qod/cli), signed in as `agent`, and a [branch-only flag](https://docs.starlake.ai/qod/operating/branching#keeping-agents-off-main):
 
 ```bash
+qod login --url http://localhost:20900 --username agent --tenant acme
 qod auth pat create --name agent --branch-only
 ```
 
