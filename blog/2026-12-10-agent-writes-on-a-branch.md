@@ -92,11 +92,9 @@ The merge handles changes to rows and tables created or dropped whole. A table w
 
 ## Only a person can merge
 
-QoD's MCP endpoint has no merge tool, on purpose. A human approves, a different principal than the proposer, through REST or the CLI, and only an admin can. The agent's token gets `403 admin_required` on the REST merge endpoint:
+QoD's MCP endpoint has no merge tool, on purpose. A human approves, a different principal than the proposer, through REST or the CLI, and only an admin can. With the agent's token, the CLI merge gets `403 admin_required`:
 
-```text
-403 {"error":"admin_required","message":"this endpoint requires an admin session"}
-```
+![The qod CLI run with the branch-only token of the agent: qod branch merge on agent-attribution-fix fails with error 403 admin_required, this endpoint requires an admin session, and exit code 1](/img/blog/agent-writes-on-a-branch/qod-merge-refused.png)
 
 The code also refuses a branch-only token on merge, and refuses an approval from the principal who made the proposal (`self_merge_forbidden`). The agent can offer to propose again with the branch winning, but a new proposal replaces the open one, and QoD then refuses to merge the replaced one (`409 proposal_replaced`).
 
