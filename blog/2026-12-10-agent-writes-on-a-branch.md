@@ -46,7 +46,7 @@ The demo plays this timeline:
 
 ![A timeline: the update by the agent on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
 
-The rest of the post follows it, one step per section. I checked the QoD internals it describes against the QoD 0.15.3 source.
+The rest of the post follows it, one step per section.
 
 ## The agent reads, then tries to fix main
 
