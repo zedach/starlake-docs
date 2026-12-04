@@ -14,7 +14,7 @@ I built a demo around this story. It runs on your machine with one Docker Compos
 
 ![A timeline: the update by the agent on main is refused, it commits on a branch forked from main, ops changes legacy-2 on main, the agent proposes the merge, the conflict on legacy-2 is reported, and ops merges](/img/blog/agent-writes-on-a-branch/diagram-branch-story.svg)
 
-The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://github.com/starlake-ai/qod) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source, the version the demo runs by default.
+The rest of this post follows that timeline. After each step it opens the box and shows what [Quack on Demand](https://github.com/starlake-ai/qod) (QoD), the DuckDB serving layer we build, does at that point. I checked those internals against the QoD 0.15.3 source.
 
 ## Two API keys with no team
 
@@ -28,23 +28,23 @@ The path behind that dashboard comes from [our earlier post on LiteLLM telemetry
 
 ## The server refuses the agent's first write
 
-The demo creates a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with a branch-only flag:
+acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with a branch-only flag:
 
 ```python
 pat = rest.post("/api/auth/pat/create", {"name": "agent", "branchOnly": True})["token"]
 ```
 
-`ops` asks the agent to attribute the unattributed spend. The scripted agent first tries the direct route, an `UPDATE` on main, and it is refused before it runs:
+`ops` asks the agent to attribute the unattributed spend. When the agent tries the direct route, an `UPDATE` on main, it is refused before it runs:
 
 ```text
 access denied: write_requires_branch: this token may only write on a branch (create_branch, then pass branch=<name>)
 ```
 
-A real Claude Code session in the demo's screenshots goes to a branch without trying main. Asked to apply the fix on main anyway, it gets the same refusal.
+A real Claude Code session, connected with the same kind of token, goes to a branch without trying main. Asked to apply the fix on main anyway, it gets the same refusal.
 
 ![Claude Code, asked to apply the fix on main, is refused](/img/blog/agent-writes-on-a-branch/agent-chat-2b.png)
 
-**Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the demo uses, the QoD manager classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
+**Where the refusal happens.** The agent's prompt plays no part in the restriction. On the MCP and REST path the agent uses, the QoD manager classifies the SQL text first. A data or schema change aimed at the live database, from a branch-only token, is refused before authorization and before the statement reaches a DuckDB node. The node repeats the check on the query plan DuckDB bound, with the same message. A token minted from a branch-only token inherits the flag: a child can tighten a restriction and never loosen it.
 
 ## A branch copies the catalog, not the data
 
@@ -64,7 +64,7 @@ Two of the preview's charts, spend by team and top API keys, join the raw reques
 
 Production does not stand still. In the story, `ops` learns that Ben, who owns `legacy-2`, has moved to the data team, and that `analytics.people` is not up to date yet. So `ops` sets `legacy-2` to `data` directly on main.
 
-The demo narrates this step. Nothing in it detects Ben's move. I wrote the story so that the agent is right about what the tables say and wrong about what is true, which is the situation a reviewer is there for.
+Ben's move is a fact about the world that no table holds yet. I wrote the story so that the agent is right about what the tables say and wrong about what is true, which is the situation a reviewer is there for.
 
 ## The conflict is reported before anyone merges
 
@@ -96,7 +96,7 @@ The code also refuses a branch-only token on merge, and refuses an approval from
 
 ![The Branches tab of the QoD console as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
 
-`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `ops`, whose message names `agent` as the proposer, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before. The replay prints the check (snapshot numbers and ids change from run to run):
+`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `ops`, whose message names `agent` as the proposer, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before. Reading main, its history and its ledger afterwards gives (snapshot numbers and ids differ on every run):
 
 ```text
 {'legacy-1': 'support', 'legacy-2': 'data'}; time travel to snapshot 142: {'legacy-1': None, 'legacy-2': 'data'}; ledger: snapshot 143 author tenant:acme/user:ops, message 'merge branch agent-attribution-fix [mg-ce25dc1bc6cd4539a474871c6ca648d3] proposed by agent'
@@ -119,7 +119,7 @@ For a data platform team, the agent needed no special mode: it is one more princ
 Three limits:
 
 - Stamping an ordinary write with its author is on by default, and an operator can switch it off. If the stamping step fails, the write goes through without a stamp and QoD logs a warning. The merge sets its own message inside its own transaction.
-- I checked the branch-only restriction on the path the demo uses, MCP and REST. I did not trace how it applies to a raw Flight SQL connection holding such a token.
+- I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw Flight SQL connection holding such a token.
 - It is a demo: mock model answers, one fictional company in one tenant, TLS off inside Compose, demo passwords, transforms every two minutes. The [known limits](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/known-limits.md) and the [production notes](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/production.md) list the rest.
 
 ## What already exists
@@ -133,7 +133,7 @@ Putting an agent on a branch is not new, and we did not invent it. Before writin
 
 **Agents and databases**
 
-The advice for transactional databases converges, and it matches what the demo does:
+The advice for transactional databases converges, and it matches what this post describes:
 
 - **Bytebase** gives the agent no credential. Its `UPDATE` becomes a change request with a SQL review and an approval by a person, and the rows it affects are backed up first ([Give the Agent a Path to Production, Not a Credential](https://www.bytebase.com/blog/ai-agent-production-database-access.md)).
 - **Tiger Data** lists six practices: no admin credentials, a dedicated limited role, read-only by default, a fork or a read replica for anything destructive, a human in the loop for writes and schema changes, and a log of what the agent runs. It adds that the database, not the client, should enforce the controls ([Is It Safe to Give an AI Agent Access to Your Production Database?](https://www.tigerdata.com/blog/ai-agent-production-database-access)).
@@ -146,7 +146,7 @@ The unattributed spend of the story is a known problem. LiteLLM's documentation 
 
 We read blog posts, documentation pages and a paper, not every product's documentation, so a feature we did not find may still exist. We also found nothing specific on Reddit, Substack or Medium.
 
-What this demo adds is narrower than the idea itself:
+What QoD adds here is narrower than the idea itself:
 
 - **A DuckLake lakehouse.** The branch is a zero-copy fork of a DuckLake database, and the same server that applies row policies to people applies the branch-only flag to the agent.
 - **A conflict report before the merge.** The proposal tells the reviewer that one cell, the `team_id` of `legacy-2`, was changed on both sides. The pages above describe hooks and object-level diffs. We did not find a cell-level conflict report in them.
