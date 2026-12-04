@@ -52,28 +52,7 @@ So the agent creates a branch, `agent-attribution-fix`, and writes there. On the
 
 **What a branch is.** lakeFS describes a zero-copy branch of production for each agent on object storage, with its changes isolated until an explicit merge.[^lakefs-sandbox] In QoD the branch is a DuckLake database. A DuckLake database is a SQL catalog plus Parquet files in object storage. QoD copies the catalog's metadata tables from the parent's Postgres schema into a new database, inside one `REPEATABLE READ` transaction, so the copy is consistent with a single snapshot of main. No Parquet file is copied. The branch reads the parent's files in place, and the paths in the copy are rewritten to absolute ones so the branch stands on its own. New files go to a prefix of the branch's own, next to the parent's and never inside it, so the parent's cleanup of orphaned files cannot see them. The branch gets its own pool of DuckDB nodes. It always forks from the head of main.
 
-```diagram
-title: A QoD branch copies the DuckLake catalog and reads the Parquet files of main in place
-direction: right
-zones:
-  nodes: {label: DuckDB nodes}
-  pg: {label: Postgres, detail: DuckLake catalogs}
-  s3: {label: Object storage, detail: Parquet files}
-nodes:
-  mainpool: {label: main pool, kind: cluster, in: nodes}
-  brpool: {label: branch pool, kind: cluster, accent: true, in: nodes, detail: "__br_<id8>"}
-  maincat: {label: main catalog, kind: database, in: pg}
-  brcat: {label: branch catalog, kind: database, accent: true, in: pg, detail: [metadata tables copied, absolute paths]}
-  mainfiles: {label: main prefix, kind: bucket, in: s3}
-  brfiles: {label: branch prefix, kind: bucket, accent: true, in: s3, detail: new files only}
-edges:
-  - mainpool -> maincat
-  - brpool -> brcat
-  - "maincat -> brcat: copy"
-  - maincat -> mainfiles
-  - "brcat -.-> mainfiles: read in place"
-  - "brcat -> brfiles: writes"
-```
+![What a QoD branch copies and what it reads in place: the branch catalog in Postgres is a copy of the metadata tables of the main catalog, it reads the Parquet files of main in place and writes new files under its own prefix, and the branch has its own pool of DuckDB nodes](/img/blog/agent-writes-on-a-branch/diagram-branch-copy.svg)
 
 **Who wrote what.** The server puts the agent's name on the commit. It knows the principal behind the token and, for each write, prepends `ducklake_set_commit_message` with `tenant:acme/user:agent` to the same transaction. The DuckLake ledger names the agent, and no shared service account sits in between.
 
