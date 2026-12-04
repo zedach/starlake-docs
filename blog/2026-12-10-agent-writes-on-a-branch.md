@@ -28,10 +28,10 @@ The path behind that dashboard comes from [our earlier post on LiteLLM telemetry
 
 ## The server refuses the agent's first write
 
-acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with a branch-only flag:
+acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with the QoD CLI and a branch-only flag:
 
-```python
-pat = rest.post("/api/auth/pat/create", {"name": "agent", "branchOnly": True})["token"]
+```bash
+qod auth pat create --name agent --branch-only
 ```
 
 `ops` asks the agent to attribute the unattributed spend. When the agent tries the direct route, an `UPDATE` on main, it is refused before it runs:
