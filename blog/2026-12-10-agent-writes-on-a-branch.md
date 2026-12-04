@@ -214,7 +214,12 @@ Back to the four problems from the start:
 
 The same logic applies to the people. Superset signs each user in as their own QoD principal with a short-lived token, and QoD applies that principal's [grants and row policies](https://docs.starlake.ai/qod/duckdb/access-control). A support lead sees the support team's rows only. A notebook or a SQL client logged in as the same user gets the same rows, because no filter lives in Superset.
 
-For a data platform team, the agent needed no special mode: it is one more principal with narrower grants and a flag. For a team building on agents, the same flag is how an agent proposes changes to data it does not own.
+:::tip[What this means for your team]
+
+- **Data platform teams:** the agent needs no special mode. It is one more principal, with narrower grants and the branch-only flag.
+- **Teams building on agents:** an agent can work on data it does not own without touching production. It writes on a branch, proposes the merge, and a person decides.
+
+:::
 
 Four limits:
 
