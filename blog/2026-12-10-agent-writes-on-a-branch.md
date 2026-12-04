@@ -37,10 +37,10 @@ The fix is small: look up each key owner's team in `analytics.people`, and write
 
 Handing that fix to an agent raises four problems:
 
-1. The agent must not write to production, called main from here on. Its prompt is no safeguard: the server has to refuse.
-2. The agent must still be able to write its fix somewhere, where a person can look at it before it goes live.
-3. Production keeps moving. If someone changes the same data in the meantime, the reviewer must know before merging.
-4. Only a person decides what reaches production, and the history says who wrote what.
+1. **The agent must not write to production**, called main from here on. Its prompt is no safeguard: the server has to refuse.
+2. **The agent must still be able to write its fix** somewhere, where a person can look at it before it goes live.
+3. Production keeps moving. If someone changes the same data in the meantime, **the reviewer must know before merging**.
+4. **Only a person decides** what reaches production, and **the history says who wrote what**.
 
 The demo plays this timeline:
 
