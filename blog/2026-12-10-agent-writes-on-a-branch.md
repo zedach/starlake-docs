@@ -28,7 +28,7 @@ The path behind that dashboard comes from [our earlier post on LiteLLM telemetry
 
 ## The server refuses the agent's first write
 
-acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with the QoD CLI and a branch-only flag:
+acme's platform has a few principals in QoD. Two matter here: `ops`, a tenant admin who decides what reaches main, and `agent`, whose token can write on a branch only. "Main" is the production data. The agent reaches QoD through its MCP server, the set of tools a program can call, and its personal access token is minted with the QoD CLI, signed in as `agent`, and a branch-only flag:
 
 ```bash
 qod auth pat create --name agent --branch-only
