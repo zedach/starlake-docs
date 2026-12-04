@@ -82,7 +82,7 @@ In the [QoD console](https://docs.starlake.ai/qod/operating/admin-ui#branches), 
 
 **How the conflict is found.** QoD [compares three states of the table](https://docs.starlake.ai/qod/operating/branching#three-way-merge): the one at the fork, the branch and main, with rows matched by DuckLake's `rowid`. A cell is in conflict when both sides changed it, to different values. A cell changed by one side only merges without a word. Computing the proposal writes nothing to either catalog: it runs on a throwaway node and stores counts and row ids, never cell values.
 
-lakeFS describes a review before a change goes live that works on objects: a diff of the objects added, modified or deleted, and pre-merge hooks for schema checks, data quality tests and row counts.[^lakefs-verify] QoD compares rows and cells, so the reviewer is told which cell both sides changed.
+The review diff lakeFS describes lists the objects added, modified or deleted.[^lakefs-verify] A QoD branch is a DuckLake database, so the merge works on its rows and can name the cell both sides changed: here, the `team_id` of `legacy-2`.
 
 The conflict policy, `main` or `branch`, is chosen when the agent proposes and is stored with the proposal. The merge reads the stored policy, not the request. Without a policy, any row conflict refuses the merge.
 
