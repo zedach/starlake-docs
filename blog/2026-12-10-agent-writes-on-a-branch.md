@@ -161,7 +161,7 @@ A proposal describes the state when it was made. Had the agent proposed before `
 
 ## A person reviews and merges
 
-The agent cannot merge. QoD's MCP endpoint has no merge tool, on purpose.
+The agent cannot merge. QoD's MCP endpoint [has no merge tool](https://docs.starlake.ai/qod/connecting/mcp#not-available-over-mcp), on purpose.
 
 A merge goes through REST or the CLI. Only an admin can merge, and it must be [a different principal than the proposer](https://docs.starlake.ai/qod/operating/branching#lifecycle). With the agent's token, the CLI merge gets `403 admin_required`:
 
@@ -193,9 +193,9 @@ The merge is one transaction. Main gets one new snapshot, authored by `tenant:ac
 
 ![The Branches tab of the QoD console after the merge: the new snapshot on main and the merge tag](/img/blog/agent-writes-on-a-branch/qod-merged.png)
 
-**What guards the merge commit.** Between the check and the commit, someone could write to main.
+**What guards the merge commit.** Between the check and the commit, [someone could write to main](https://docs.starlake.ai/qod/operating/branching#three-way-merge).
 
-A [Postgres trigger](https://github.com/starlake-ai/qod/blob/v0.15.3/src/main/scala/ai/starlake/quack/ondemand/branch/MergeFence.scala) on the catalog's `ducklake_snapshot_changes` table closes that window. It rejects the merge commit if a table being merged has moved past the main snapshot that was validated.
+A Postgres trigger on the catalog's `ducklake_snapshot_changes` table closes that window. It rejects the merge commit if a table being merged has moved past the main snapshot that was validated.
 
 Postgres serializes snapshot ids through the primary key, so the check and the commit are atomic.
 
@@ -207,10 +207,10 @@ On reload, the production dashboard has no `unattributed` bar: `legacy-1` counts
 
 Back to the four problems from the start:
 
-1. The agent did not write to production. QoD refused its `UPDATE` on main before the statement ran.
-2. It wrote its fix on a branch, and `ops` saw the result in a preview dashboard before anything went live.
-3. The change `ops` made on main in the meantime came up as a cell conflict in the proposal, before the merge.
-4. Only `ops` could merge: QoD exposes no merge to the agent's token, on MCP or on REST. Every snapshot names whoever made it: `agent` on the branch, `ops` on the merge, with the proposer in the merge message.
+1. **The agent did not write to production.** QoD refused its `UPDATE` on main before the statement ran.
+2. **It wrote its fix on a branch**, and `ops` saw the result in a preview dashboard before anything went live.
+3. The change `ops` made on main in the meantime **came up as a cell conflict in the proposal, before the merge**.
+4. **Only `ops` could merge**: QoD exposes no merge to the agent's token, on MCP or on REST. **Every snapshot names whoever made it**: `agent` on the branch, `ops` on the merge, with the proposer in the merge message.
 
 The same logic applies to the people. Superset signs each user in as their own QoD principal with a short-lived token, and QoD applies that principal's [grants and row policies](https://docs.starlake.ai/qod/duckdb/access-control). A support lead sees the support team's rows only. A notebook or a SQL client logged in as the same user gets the same rows, because no filter lives in Superset.
 
@@ -219,7 +219,7 @@ For a data platform team, the agent needed no special mode: it is one more princ
 Four limits:
 
 - The merge handles changes to rows, and tables created or dropped whole. A table whose schema was altered on the branch is refused (`merge_unsupported`), and that is the main thing this does not do yet.
-- Stamping an ordinary write with its author is on by default, and an operator can switch it off. If the stamping step fails, the write goes through without a stamp and QoD logs a warning. The merge sets its own message inside its own transaction.
+- Stamping an ordinary write with its author is on by default, and an operator can [switch it off](https://docs.starlake.ai/qod/reference/configuration). If the stamping step fails, the write goes through without a stamp and QoD logs a warning. The merge sets its own message inside its own transaction.
 - I checked the branch-only restriction on the path the agent uses, MCP and REST. I did not trace how it applies to a raw [Flight SQL](https://docs.starlake.ai/qod/duckdb/flight-sql-server) connection holding such a token.
 - It is a demo: mock model answers, one fictional company in one tenant, TLS off inside Compose, demo passwords, transforms every two minutes. The [known limits](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/known-limits.md) and the [production notes](https://github.com/zedach/llm-gateway-ducklake-demo/blob/main/docs/guide/production.md) list the rest.
 
