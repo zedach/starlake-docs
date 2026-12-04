@@ -35,7 +35,7 @@ Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a 
 
 ![The LLM gateway dashboard signed in to Superset as admin: the spend by team chart has an unattributed bar, and the keys legacy-1 and legacy-2 are listed as unattributed](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
-A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend. It treats every empty ownership field as an exception to fix.[^finops]
+LiteLLM [tracks spend](https://docs.litellm.ai/docs/proxy/cost_tracking) for keys, users and teams: each call is logged with the team that owns its key. These two keys have no team in LiteLLM, and their rows in `analytics.key_team_map` have no team either.
 
 The fix is small: look up each key owner's team in `analytics.people`, and write it in `analytics.key_team_map`. Nobody wants to do it by hand, so it is the kind of task people hand to an agent.
 
@@ -251,5 +251,3 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 - Quack on Demand: https://github.com/starlake-ai/qod
 - QoD documentation: https://docs.starlake.ai/qod/introduction
 - The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
-
-[^finops]: [How to Attribute AI API Costs by Team](https://dev.to/void_stitch/how-to-attribute-ai-api-costs-by-team-a-finops-practitioner-guide-4hcn), on dev.to.
