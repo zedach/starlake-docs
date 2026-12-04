@@ -94,7 +94,7 @@ The code also refuses a branch-only token on merge, and refuses an approval from
 
 `ops` opens the QoD console, tenant `acme`, **Branches**. The console shows the changed rows, who proposed, the merge as proposed with its one cell conflict, and the open merge request by `agent`, with merge and discard actions.
 
-![The QoD console's Branches tab as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
+![The Branches tab of the QoD console as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
 
 `ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `ops`, whose message names `agent` as the proposer, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before. The replay prints the check (snapshot numbers and ids change from run to run):
 
@@ -102,7 +102,7 @@ The code also refuses a branch-only token on merge, and refuses an approval from
 {'legacy-1': 'support', 'legacy-2': 'data'}; time travel to snapshot 142: {'legacy-1': None, 'legacy-2': 'data'}; ledger: snapshot 143 author tenant:acme/user:ops, message 'merge branch agent-attribution-fix [mg-ce25dc1bc6cd4539a474871c6ca648d3] proposed by agent'
 ```
 
-![The QoD console's Branches tab after the merge: main's new snapshot and the merge tag](/img/blog/agent-writes-on-a-branch/qod-merged.png)
+![The Branches tab of the QoD console after the merge: the new snapshot on main and the merge tag](/img/blog/agent-writes-on-a-branch/qod-merged.png)
 
 **What guards the merge commit.** Between the check and the commit, someone could write to main. A Postgres trigger on the catalog's `ducklake_snapshot_changes` table closes that window: it rejects the merge commit if a table being merged has moved past the main snapshot that was validated. Postgres serializes snapshot ids through the primary key, so the check and the commit are atomic.
 
