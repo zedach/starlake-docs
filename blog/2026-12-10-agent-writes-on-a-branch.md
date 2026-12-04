@@ -31,9 +31,9 @@ Two reference tables say who owns what:
 
 ## The problem: two keys with no team
 
-Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged but charged to nobody, so the dashboard shows it as `unattributed`.
+Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged but charged to no team. The dashboard puts it in a bar of its own, `unattributed`, circled in red below. It holds the spend that no team answers for. The two keys are highlighted in yellow in the top keys table, where their team reads `unattributed`.
 
-![The LLM gateway dashboard signed in to Superset as admin: the spend by team chart has an unattributed bar, and the keys legacy-1 and legacy-2 are listed as unattributed](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
+![The LLM gateway dashboard signed in to Superset as admin: a red circle marks the unattributed bar in the spend by team chart, and the rows legacy-1 and legacy-2, whose team is unattributed, are highlighted in yellow in the top keys table](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
 LiteLLM [tracks spend](https://docs.litellm.ai/docs/proxy/cost_tracking) for keys, users and teams: each call is logged with the team that owns its key. These two keys have no team in LiteLLM, and their rows in `analytics.key_team_map` have no team either.
 
