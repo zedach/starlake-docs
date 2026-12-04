@@ -106,11 +106,7 @@ Asked to merge its own branch, the agent answers that it has no merge tool and t
 
 ![The Branches tab of the QoD console as ops: the branch, its two updated rows, one cell conflict and the merge request by agent](/img/blog/agent-writes-on-a-branch/qod-branches.png)
 
-`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `ops`, whose message names `agent` as the proposer, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before. Reading main, its history and its ledger afterwards gives (snapshot numbers and ids differ on every run):
-
-```text
-{'legacy-1': 'support', 'legacy-2': 'data'}; time travel to snapshot 142: {'legacy-1': None, 'legacy-2': 'data'}; ledger: snapshot 143 author tenant:acme/user:ops, message 'merge branch agent-attribution-fix [mg-ce25dc1bc6cd4539a474871c6ca648d3] proposed by agent'
-```
+`ops` merges, knowing about the conflict. The merge is one transaction, so main gets one new snapshot, authored by `tenant:acme/user:ops`, with the message `merge branch agent-attribution-fix [<proposal id>] proposed by agent`, and a tag for the merge. `legacy-2` keeps the person's `data`, and time travel still reads the map as it was before.
 
 ![The Branches tab of the QoD console after the merge: the new snapshot on main and the merge tag](/img/blog/agent-writes-on-a-branch/qod-merged.png)
 
