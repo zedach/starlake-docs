@@ -118,11 +118,9 @@ The others read modeled tables that Starflow writes on main only. On the branch,
 
 ## Meanwhile, someone fixes main
 
-Production does not stand still.
-
 In the story, `ops` learns that Ben, who owns `legacy-2`, has moved to the data team. `analytics.people` is not up to date yet. So `ops` sets `legacy-2` to `data` directly on main.
 
-Ben's move is a fact about the world that no table holds yet. The agent did the right thing with what the tables say, and `ops` knows something they do not.
+Ben's move is in no table yet. The agent worked from what the tables say, and `ops` knows something they do not.
 
 ## The agent proposes the merge
 
