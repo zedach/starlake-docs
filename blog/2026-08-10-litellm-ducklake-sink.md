@@ -120,4 +120,4 @@ It is Apache-2.0, and it needs no changes to LiteLLM. It uses the documented cus
 - Repository: https://github.com/starlake-ai/litellm-ducklake-sink
 - Package: https://pypi.org/project/litellm-ducklake-sink/
 - The gateway we run it against: https://qod.starlake.ai
-- A runnable demo built on it, where an AI agent prepares a data fix on a branch and a person merges: [The agent proposes, a person merges](/blog/agent-writes-on-a-branch)
+- A runnable demo built on it, where an AI agent prepares a data fix on a branch and a person merges: [An AI agent proposes, a person merges: a data fix with QoD](/blog/agent-writes-on-a-branch)

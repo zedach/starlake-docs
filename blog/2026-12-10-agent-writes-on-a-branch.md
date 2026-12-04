@@ -1,5 +1,5 @@
 ---
-title: "The agent proposes, a person merges: a data fix on a DuckLake branch"
+title: "An AI agent proposes, a person merges: a data fix with QoD"
 description: "An AI agent prepares a data fix on a zero-copy DuckLake branch and never writes to production. The server refuses its write on main, reports a conflict before the merge, and only a person can merge. How each step works inside QoD, with a runnable demo."
 slug: agent-writes-on-a-branch
 authors: [zedach]
