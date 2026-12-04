@@ -90,7 +90,7 @@ The merge handles changes to rows and tables created or dropped whole. A table w
 
 ## Only a person can merge
 
-QoD's MCP endpoint has no merge tool. A comment in the source says it is deliberate: a human, a different principal than the proposer, approves through REST or the CLI, and only an admin. The agent's token gets `403 admin_required` on the REST merge endpoint:
+QoD's MCP endpoint has no merge tool, on purpose. A human approves, a different principal than the proposer, through REST or the CLI, and only an admin can. The agent's token gets `403 admin_required` on the REST merge endpoint:
 
 ```text
 refused: 403 {"error":"admin_required","message":"this endpoint requires an admin session"}
