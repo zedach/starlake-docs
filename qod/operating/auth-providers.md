@@ -115,6 +115,8 @@ JWT_AUDIENCE=quack-on-demand   # leave empty to skip audience check
 
 If both `JWT_SECRET_KEY` and `JWT_PUBLIC_KEY_PATH` are set, either a valid HMAC or a valid RSA/EC signature is accepted. Token username is resolved from `preferred_username`, then `email`, then `sub`; a token with none of them is refused, and a name that came from `email` counts only when the token's `email_verified` is true (see [Identity source](./authentication.md#identity-source)).
 
+A BI tool can use this provider to run each viewer's queries as their own QoD user: it signs a short-lived token for the signed-in person, and QoD applies that user's grants and row policies. See [Superset users as QoD principals](../connecting/superset.md).
+
 ---
 
 ## Keycloak

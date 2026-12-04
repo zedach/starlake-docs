@@ -131,6 +131,7 @@ const sidebars = {
         'connecting/dbeaver',
         'connecting/powerbi',
         'connecting/tableau',
+        'connecting/superset',
       ],
     },
     {
