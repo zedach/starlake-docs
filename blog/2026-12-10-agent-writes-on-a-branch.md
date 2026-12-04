@@ -6,9 +6,9 @@ authors: [zedach]
 tags: [qod, ducklake, duckdb, llm, litellm, mcp, agents, governance]
 ---
 
-An AI agent prepared a fix to our production data and never wrote to production. When it tried, the server refused. When it proposed the merge, the platform told a person that one cell had been changed on both sides, and only that person could approve it.
+An AI agent prepared a fix to production data and never wrote to production. When it tried, the server refused. When it proposed the merge, the platform told a person that one cell had been changed on both sides, and only that person could approve it.
 
-I built a demo around this story. It runs on your machine with one Docker Compose command, uses mock model answers and needs no provider key. If you run a data platform, it is about grants, branches and an audit trail on a lakehouse. If you build on agents, it is about how little the agent has to be trusted.
+I built a demo around this story, set in a fictional company, acme. It runs on your machine with one Docker Compose command, uses mock model answers and needs no provider key. If you run a data platform, it is about grants, branches and an audit trail on a lakehouse. If you build on agents, it is about how little the agent has to be trusted.
 
 <!-- truncate -->
 
@@ -18,7 +18,7 @@ The rest of this post follows that timeline. After each step it opens the box an
 
 ## Two API keys with no team
 
-acme is a fictional company. It sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`. A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend, and treats every empty ownership field as an exception to fix.[^finops]
+acme sends its LLM calls through one gateway, LiteLLM, and follows what each team spends against a monthly budget. Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged and charged to nobody, so the dashboard shows it as `unattributed`. A FinOps guide to attributing AI costs by team names shared keys and empty project fields as the causes of unattributed spend, and treats every empty ownership field as an exception to fix.[^finops]
 
 ![The LLM gateway dashboard signed in to Superset as admin: the spend by team chart has an unattributed bar, and the keys legacy-1 and legacy-2 are listed as unattributed](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
