@@ -110,6 +110,8 @@ Asked to merge its own branch, the agent answers that it has no merge tool and t
 
 On reload, the production dashboard has no `unattributed` bar: `legacy-1` counts for `support`, `legacy-2` for `data`. The budget chart is monthly and follows after Starflow's next run, which happens every two minutes.
 
+![The LLM gateway dashboard after the merge, signed in to Superset as admin: the spend by team chart has no unattributed bar, and the top keys table lists legacy-1 under support and legacy-2 under data](/img/blog/agent-writes-on-a-branch/dashboard-after-merge.png)
+
 ## What the server decided
 
 The server took three decisions in this story. A branch-only token cannot write main, and the refusal comes from QoD before the statement runs. The agent can only propose, because QoD exposes no merge to its token, on MCP or on REST. And every snapshot names whoever made it: `agent` on the branch, `ops` on the merge, with the proposer in the merge message.
