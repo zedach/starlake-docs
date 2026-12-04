@@ -64,7 +64,7 @@ Two of the preview's charts, spend by team and top API keys, join the raw reques
 
 Production does not stand still. In the story, `ops` learns that Ben, who owns `legacy-2`, has moved to the data team, and that `analytics.people` is not up to date yet. So `ops` sets `legacy-2` to `data` directly on main.
 
-Ben's move is a fact about the world that no table holds yet. I wrote the story so that the agent is right about what the tables say and wrong about what is true, which is the situation a reviewer is there for.
+Ben's move is a fact about the world that no table holds yet. The agent did the right thing with what the tables say, and `ops` knows something they do not.
 
 ## The conflict is reported before anyone merges
 
