@@ -24,7 +24,7 @@ acme is a fictional company. It sends its LLM calls through one gateway, LiteLLM
 
 The fix is small: two team names in a reference table, `analytics.key_team_map`, which the spend figures read. A table of people, `analytics.people`, says which team each key owner belongs to. Nobody wants to do it by hand, so it is the kind of fix people hand to an agent.
 
-The path behind that dashboard comes from [our earlier post on LiteLLM telemetry in DuckLake](/blog/litellm-ducklake-sink): LiteLLM, the `litellm-ducklake-sink` callback, DuckLake through QoD, Starflow for spend per team, budget burn and cost anomalies, and Superset for the charts.
+The path behind that dashboard comes from [our earlier post on LiteLLM telemetry in DuckLake](https://blog.starlake.ai/litellm-ducklake-sink): LiteLLM, the `litellm-ducklake-sink` callback, DuckLake through QoD, Starflow for spend per team, budget burn and cost anomalies, and Superset for the charts.
 
 ## The server refuses the agent's first write
 
@@ -174,4 +174,4 @@ The demo is Apache-2.0 and runs QoD 0.15.3 by default.
 
 - Demo: https://github.com/zedach/llm-gateway-ducklake-demo
 - Quack on Demand: https://github.com/starlake-ai/qod
-- The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](/blog/litellm-ducklake-sink)
+- The earlier post: [LiteLLM telemetry in DuckLake, without an export pipeline](https://blog.starlake.ai/litellm-ducklake-sink)
