@@ -33,7 +33,7 @@ A FinOps guide to attributing AI costs by team names shared keys and empty proje
 
 The fix is small: look up each key owner's team in `analytics.people`, and write it in `analytics.key_team_map`. Nobody wants to do it by hand, so it is the kind of task people hand to an agent.
 
-## What we want to solve
+## Can we hand it to an agent?
 
 Handing that fix to an agent raises four problems:
 
