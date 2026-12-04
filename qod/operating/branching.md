@@ -97,6 +97,8 @@ qod auth pat create --name agent --branch-only --database acme_tpch
 
 `INSERT`, `UPDATE`, `DELETE` and DDL on the live database are then refused with `write_requires_branch`; reads are unchanged, writes on any branch work, and every child token inherits the flag. A branch-only token cannot merge either, not even over REST where the merge endpoint exists: it gets 403 `branch_only_token`. Combined with the absence of a merge tool on MCP, the agent can only ever propose. The flag holds wherever the token connects: MCP, REST and FlightSQL (see [Personal access token](../connecting/authenticating.md#personal-access-token)). The native Quack front door accepts no personal access token: it takes a password or an external JWT.
 
+The refusal happens in two places. On MCP and REST, the manager classifies the statement text and refuses a write on the live database before authorization and before the statement reaches a node. On every path, FlightSQL included, the node checks again on the plan DuckDB bound, before the statement runs: a write to any table other than a temporary one, or a file write such as `COPY TO`, is refused on a pool that is not a branch's. Both checks look at the statement and the token, so the wording of the prompt that produced the statement cannot get around them.
+
 The branch endpoints (create, changes, propose, merge, discard) act as the caller's own principal. A credential that resolves to no live session or PAT, such as a session that expired mid-request, is refused with 401 before the branch service runs, and a token whose `databases` axis does not name the branch's parent database is refused with 403 `token_scope`.
 
 ### Reading the change set
