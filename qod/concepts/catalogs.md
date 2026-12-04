@@ -51,6 +51,20 @@ Two details worth knowing:
 
 A time-travel query by a tenant user (`AT (VERSION => n)`, `AT (TIMESTAMP => ...)`, or DuckLake's change feed) is authorized on the table as it is now, by its DuckLake id: a table renamed since is judged under its current name, a replaced one is the same table, and a dropped one is judged on its last live name while no live table or view holds it. Users with column or row policies read a table at a snapshot only when its name, and each of its column names, has meant the same table and column in every snapshot the catalog holds, and are refused the change feed. See [Earlier snapshots and the change feed](../operating/rbac-model.md#earlier-snapshots-and-the-change-feed).
 
+### Who made a snapshot
+
+QoD records who made each snapshot in DuckLake's own commit metadata. A write (DML or DDL) on a `ducklake` database that arrives over FlightSQL, the native Quack front door or MCP `run_sql` runs in one transaction with a call to `ducklake_set_commit_message`, so its snapshot carries the author `tenant:<tenant>/user:<user>` and the message `flightsql <verb>` (for example `flightsql insert`). The user is the principal the statement ran as: for a personal access token, the token's owner. The catalog therefore names the person or agent behind each change, not a shared service account.
+
+Some writes carry a message of their own. A [branch merge](../operating/branching.md#three-way-merge) is stamped with the approver as author and a message naming the branch, the merge id and the proposer. A table restore and an undrop also name their commit, and are not sent at all when their stamp fails.
+
+What is not stamped:
+
+- a statement inside a transaction the client opened (`BEGIN` ... `COMMIT`);
+- a write on a `duckdb-file` or `memory` database;
+- a client write whose stamp failed: stamping is fail-open, so the write is sent again without the stamp and the manager logs a warning.
+
+`quack-on-demand.stampWrites` (`QOD_STAMP_WRITES`, default `true`) turns the stamping of client writes off; restores and undrops are stamped whatever it says. The author and message show in the admin console's [Snapshots panel](../operating/admin-ui.md#snapshots-and-time-travel) and in a table's History tab, where a snapshot with no stamp shows its author as "unknown", and over MCP in `list_snapshots` and `table_history`. A member who is not an admin sees only the snapshots of tables they can read (see [Discovery for a plain member](../connecting/mcp.md#discovery-for-a-plain-member)), and while they hold a column or row policy, the author and message only on their own commits.
+
 ## Native and attached catalogs
 
 A session sees two kinds of catalog side by side:
