@@ -37,8 +37,6 @@ MCP admins call the `set_pool_split` tool with `database`, `pool` and `split`. A
 
 The change applies from the pool's next statement, on every HA replica, without restarting anything. `pool/list` and `pool/status` show the pool's `split` value. Each change is audited as `pool.setSplit`.
 
-`--copartition` / `--no-copartition` and `--shuffle` / `--no-shuffle` (`splitCopartition` and `splitShuffle`) are stored with the pool and round-trip through manifests; the current engine plans co-located joins and exchanges on its own and does not read them.
-
 **The kill switch.** `QOD_SPLIT_ENABLED=false` runs every statement of every pool on one node, whatever the pools say. Set it the same on every HA replica.
 
 ## Network: the exchange port

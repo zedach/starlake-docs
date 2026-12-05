@@ -61,7 +61,7 @@ Purposes below are one line each; run `qod <noun> <verb> --help` for the full fl
 | `qod pool set-disabled` | Enable or disable a pool. |
 | `qod pool set-init-sql` | Set or clear (`--init-sql ''`) the SQL the pool's nodes run at start; a tenant admin's holds only allowlisted SETs, read-only PRAGMAs and `INSTALL` / `LOAD` of allowlisted extensions. Takes effect at the next node start. |
 | `qod pool set-autoscale` | Set or clear a pool's autoscale band (omit both bounds to clear). |
-| `qod pool set-split` | Turn a pool's [distributed queries](../operating/distributed-queries.md) on (`--split`) or off (`--no-split`); a setting left out keeps its value. |
+| `qod pool set-split` | Turn a pool's [distributed queries](../operating/distributed-queries.md) on (`--split`) or off (`--no-split`); one of the two is required. |
 | `qod pool set-resources` | Set CPU/memory for a pool's nodes (pod request and limit on Kubernetes, DuckDB `threads` / `memory_limit` on a fleet). |
 | `qod pool set-pod-template` | Set the Kubernetes pod template YAML for a pool. |
 | `qod pool suspend` | Scale the pool to zero, keeping its distribution; wakes on the next query. |
