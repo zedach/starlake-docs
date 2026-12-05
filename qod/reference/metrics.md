@@ -43,6 +43,32 @@ Emitted per finished [managed-maintenance](/qod/operating/maintenance) run. Thes
 | `qod_maint_snapshots_expired_total` | counter | `tenant`, `tenant_db` | Snapshots expired (pinned snapshots are skipped, never counted here). |
 | `qod_maint_duration_seconds` | timer | `tenant`, `tenant_db` | End-to-end run duration, including maintenance-node spawn time. |
 
+## Distributed query metrics
+
+Emitted by the replica that decided or ran a statement on a pool with [distributed queries](../operating/distributed-queries.md) on; sum them across replicas. Reasons and codes are bounded sets (an unexpected one is recorded as `other`).
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `qod_split_decisions_total` | counter | `tenant`, `pool`, `decision`, `basis` | Decisions judged by a rate. `decision` is `split` or `one_node`; `basis` is what the rate came from (`shape_rate`, `pool_rate`, `default_rate`) or what settled it first (`gate`, `cooling_down`, `remembered`). |
+| `qod_split_fallback_total` | counter | `tenant`, `pool`, `reason` | Every statement of a split pool that ran on one node, decided so or after its run ended, by reason (the `splitReason` of statement history). |
+| `qod_split_decide_duration_ms` | summary | `tenant`, `pool`, `outcome` | Milliseconds a decision past the gate spent in the planning call and the planner together, `outcome` `split` or `one_node`, buckets 1 ms to 60 s. Read it to set `QOD_SPLIT_PLAN_TIMEOUT_MS`. |
+| `qod_split_gain` | summary | `tenant`, `pool` | Measured speedup of each completed run over its shape's one-node rate. |
+| `qod_engine_runs_total` | counter | `tenant`, `pool`, `outcome` | Distributed runs: `completed` (answered), `rerun` (ended before its answer's first byte; the statement ran on one node), `failed` (ended without an answer and not run again: a kill or a token revocation). |
+| `qod_engine_stages` | summary | `tenant`, `pool` | Stages per run. |
+| `qod_engine_tasks_total` | counter | `tenant`, `pool`, `outcome` | Tasks by outcome: `ok`, `failed`, `refused`, `cancelled`. |
+| `qod_engine_exchange_bytes` | summary | `tenant`, `pool` | Bytes a run's tasks sent between nodes. |
+| `qod_engine_stream_bytes_per_sec` | summary | `tenant`, `pool` | Each producer task's stream to one partition that carried at least 4 MiB: its bytes over the task's time, a lower bound of the node-to-node rate. |
+| `qod_engine_writer_refusals_total` | counter | `tenant`, `pool`, `code` | Plans the coordinator refused to render into task SQL, by code. |
+
+`qod_engine_stages`, `qod_engine_tasks_total` and `qod_engine_stream_bytes_per_sec` are not recorded for a run of a principal holding column or row policies, since they would describe the shape the manager withholds from such a principal.
+
+Per node, read by the health probe and exported by the HA leader like the node authorization counters below:
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `qod_node_exchange_runs` | gauge | `tenant`, `pool`, `node` | Distributed runs the node's exchange holds. 0 once every run it took part in is closed or expired. |
+| `qod_node_exchange_partitions` | gauge | `tenant`, `pool`, `node` | Exchange partitions the node holds for those runs. |
+
 ## Authorization metrics
 
 Every tenant statement is authorized on its node: the node asks the manager replica that minted its session handle for a verdict, caches it, and refuses what no grant (or the tenant's OPA policy) covers. See [Access control model](../operating/rbac-model.md). Dry runs (`qod tenant opa-test --sql`) are not counted.
