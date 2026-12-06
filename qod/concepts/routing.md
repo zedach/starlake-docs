@@ -102,4 +102,4 @@ Each outcome is recorded in the statement history with a status (`ok`, `denied`,
 
 ## Distributed queries
 
-On a pool with distributed queries turned on, a large lone `SELECT` over the pool's DuckLake tables can run on several idle nodes at once instead of the one node picked above. The node routing picks becomes the run's coordinator: it plans the statement, runs the final stage and answers the client. A statement that does not qualify, and any run that fails before its answer starts, takes the single-node path described on this page. See [Distributed queries](./distributed-queries.md).
+On a pool with distributed queries turned on, a large lone `SELECT` over the pool's DuckLake tables can run on several idle nodes at once instead of the one node picked above. The node routing picks becomes the run's coordinator: it describes the statement's plan to the manager, which plans the run; it then renders each task's SQL, runs the final stage and answers the client. A statement that does not qualify, and any run that fails before its answer starts, takes the single-node path described on this page. See [Distributed queries](./distributed-queries.md).

@@ -7,7 +7,7 @@ keywords: ["distributed duckdb", "distributed query", "ducklake", "parallel quer
 
 A pool normally runs each statement on one node, picked by [routing](./routing.md). With distributed queries turned on for a pool, a large read-only `SELECT` over the pool's DuckLake tables can instead run on several of its idle nodes at once: each node reads its own part of the data, the nodes send each other the rows a join or an aggregate needs, and one node assembles the answer. The client sees nothing different: it sends one statement and receives one result, as it would from a single node.
 
-The manager decides per statement, and runs a statement on one node whenever it predicts that one node is as fast, or whenever anything about the run goes wrong before the answer's first byte. Distributing is an optimization, never a requirement: a statement that runs on one node today keeps running there with the same answer.
+The manager decides per statement. It runs a statement on one node unless it predicts that several nodes answer at least `QOD_SPLIT_MIN_GAIN` times faster, and whenever anything about the run goes wrong before the answer's first byte. Distributing is an optimization, never a requirement: a statement that runs on one node today keeps running there with the same answer.
 
 Turning it on, the ports it needs and its settings are on the operator page, [Distributed queries](../operating/distributed-queries.md).
 
@@ -30,25 +30,26 @@ The planner works from DuckDB's own optimized plan of the statement, so it handl
 
 | In the statement | How it runs distributed |
 |---|---|
-| Equality joins (inner, left, right, full, semi, anti) | Both sides cut on the join key when their files line up; else the smaller side sent whole to every node when it is under `QOD_ENGINE_BROADCAST_MAX_BYTES`; else both sides hashed on the key across the nodes |
-| Correlated subqueries | Both inputs hashed on the correlation keys |
-| `NOT IN (subquery)` | Only with the list side sent whole to every node; otherwise one node |
-| Cross products, joins with no equality, uncorrelated scalar subqueries | The smaller side sent whole to every node |
-| Aggregates with `GROUP BY` | A partial aggregate per node, hashed on the group keys, then the final aggregate per partition; an aggregate that cannot be split into partials hashes the rows themselves |
+| Equality joins (inner, left, right, full, semi, anti) | The cheapest of: both sides cut on the join key when their files line up; one side, under `QOD_ENGINE_BROADCAST_MAX_BYTES`, sent whole to every node (never the side whose unmatched rows the join returns, so never for a full join); both sides hashed on the key across the nodes |
+| Correlated subqueries | As the joins DuckDB's optimizer turns them into, on the correlation keys. One that DuckDB keeps as a dependent join runs on one node (`delim_join`) |
+| `NOT IN (subquery)` | Only with the subquery's side, under `QOD_ENGINE_BROADCAST_MAX_BYTES`, sent whole to every node; otherwise gathered on one node for that step |
+| Cross products, joins with no equality, uncorrelated scalar subqueries | A side under `QOD_ENGINE_BROADCAST_MAX_BYTES` sent whole to every node; otherwise gathered on one node for that step |
+| Aggregates with `GROUP BY` | A partial aggregate per node, hashed on the group keys, then the final aggregate per partition; an aggregate that cannot be split into partials (only `sum`, `count`, `min`, `max`, `avg`, `any_value`, `bool_and` and `bool_or` can, without `DISTINCT` or `ORDER BY`) hashes the rows themselves |
 | Aggregates with no `GROUP BY` | A partial per node, then combined on one node |
 | `COUNT(DISTINCT x)` with no `GROUP BY` | Hashed on `x`, the counts summed |
-| Windows with `PARTITION BY` | Hashed on the partition keys |
+| Windows with `PARTITION BY` | Hashed on the partition keys, when every window of that step has the same keys |
 | `ORDER BY ... LIMIT n`, `LIMIT n` | The top rows per node, then again on one node |
 | `ORDER BY` without `LIMIT`, windows with no `PARTITION BY` | Gathered on one node for that step |
 | `UNION ALL` | Concatenated |
 | `UNION`, `INTERSECT`, `EXCEPT`, `DISTINCT` | Hashed on every column |
 | A CTE read more than once | Computed once, sent to each reader |
 
-A table smaller than `QOD_SPLIT_SMALL_TABLE_BYTES` (1 GiB by default) is read whole by every node that needs it rather than cut.
+A table that reads at most `QOD_SPLIT_SMALL_TABLE_BYTES` (1 GiB by default) once its filters have pruned its files may be read whole by every node that needs it instead of being cut, when that is cheaper.
 
 Not covered, so such a statement runs on one node:
 
 - `GROUPING SETS`, `ROLLUP` and `CUBE`; `ASOF` and `POSITIONAL` joins; recursive CTEs; `TABLESAMPLE`.
+- Secure views; strings compared under a collation (a `COLLATE` type or `default_collation`); a `LIMIT` or `OFFSET` that is not a constant.
 - Time travel in the statement (`AT (VERSION => ...)`, `AT (TIMESTAMP => ...)`).
 - Bound parameters (a prepared statement's `?` or `$name`).
 - Volatile functions such as `random()`, whose value would differ on each node. Time functions such as `now()` and `current_date` are fine: the run fixes the instant once and every task reads it.
@@ -77,28 +78,28 @@ The cost model prices reading at a rate in seconds per GiB and moving rows at a 
 - A statement's **shape** (its SQL with the constants taken out) gets a reading rate from its recent successful runs that read at least 64 MiB and could only answer once everything was read (an aggregate, `DISTINCT`, `ORDER BY`, a top-n or a window), so their time measures the read. A shape with no history takes its pool's rate, and a pool with none takes `QOD_SPLIT_DEFAULT_SEC_PER_GIB`. The manager reloads shape rates from statement history when it starts.
 - The **exchange throughput** of a pool is learned from the streams its distributed runs send.
 
-Rates are kept in each manager's memory, per pool, so a restarted manager, or another HA replica, starts from the defaults until it has measured again. `QOD_SPLIT_LEARN=false` turns learning off: every decision then depends only on the configuration and the tables' sizes, which makes decisions reproducible.
+Rates are kept in each manager's memory, per pool, so each HA replica learns its own. A restarted manager reloads shape rates from statement history and starts the exchange throughput from its default. `QOD_SPLIT_LEARN=false` turns learning off: every decision then depends only on the configuration and the tables' sizes, which makes decisions reproducible.
 
-A shape whose distributed run failed, or ran out of time, **cools down**: it runs on one node for `QOD_SPLIT_COOLDOWN_MIN` minutes (60 by default) before the manager tries again. A refusal because of the caller's own rights, and a decision that timed out, do not cool the shape.
+A shape whose distributed run failed, or ran out of time, **cools down**: it runs on one node for `QOD_SPLIT_COOLDOWN_MIN` minutes (60 by default) before the manager tries again. So does a shape whose completed run was measured less than `QOD_SPLIT_MIN_GAIN` times faster than one node, or whose one-node time came under `QOD_SPLIT_MIN_SECONDS`. A refusal because of the caller's own rights, a table that changed since the plan (`plan_drift`), a kill and a decision that timed out do not cool the shape.
 
 One known limit: DuckDB cannot estimate how many groups a `GROUP BY` yields over a DuckLake table. When its estimate is no better than a guess, the planner assumes few groups. A `GROUP BY` on a nearly unique key over a large table is then distributed and moves almost every row between nodes, which may be slower than one node.
 
 ## How a run goes
 
-1. The manager claims the coordinator and the idle nodes the graph needs. A claimed node takes no other statement until the run ends.
-2. The coordinator renders each task's SQL from the stage graph. Each task is an ordinary statement that runs **as the caller**, under the caller's own session handle.
+1. The manager claims the coordinator and the idle nodes the graph needs. A claimed node takes no other statement until its part of the run is done: the other nodes once the last stage before the final one ends, the coordinator once the answer is closed.
+2. The coordinator renders each task's SQL from the stage graph. Each task is an ordinary statement that runs **as the caller**, under a session handle of its own that names the caller.
 3. The manager pins the DuckLake snapshot the plan was made at, so every task reads the same version of every table.
 4. Leaf tasks read their range of a table's files. Each task sends its rows straight to the nodes of the next stage, node to node over Arrow Flight, on each node's **exchange port**. The manager never relays rows.
 5. A stage starts once every task feeding it has finished. The final stage runs on the coordinator and its result goes back to the client exactly as from a single node.
-6. Every node's exchange is closed when the run ends, whatever the outcome.
+6. Every node's exchange is closed when its part of the run is done, whatever the outcome.
 
 ### When something fails
 
 If a run ends before the first byte of its answer reaches the client (a task fails, a stream between nodes breaks, a node restarts, the run takes too long), the manager **reruns the statement on one node** and the client gets that answer. It never sees the failed run, only a longer wait. The statement's history row records the run as `engine_rerun` with the reason.
 
-A run is bounded by `QOD_ENGINE_RUN_TIMEOUT_SEC` (one hour by default). Past it before the answer started, the statement reruns on one node; past it after the answer started, the answer is cut and the statement fails, as it would on one node.
+A run is bounded by `QOD_ENGINE_RUN_TIMEOUT_SEC` (one hour by default). Past it before the answer started, the statement reruns on one node; past it after the answer started, the answer is cut, the statement fails and it does not run again.
 
-Killing the statement (`qod statement kill`, or revoking the token it runs under) cancels every task of the run and closes the exchanges. A killed run is not rerun.
+Killing the statement (`qod statement kill`, or revoking the token it runs under) cancels every task of the run and closes the exchanges. A killed run is not rerun, and neither is a run one of whose tasks was cancelled on its node.
 
 ## Security
 

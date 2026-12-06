@@ -40,6 +40,7 @@ Reach for QoD when you want to:
 - **Serve many users or applications** from shared DuckDB/DuckLake data through one governed endpoint, instead of handing out database files.
 - **Enforce access control** on every query: role-based permissions on tables, columns and files with tenant isolation, decided inside the engine on what DuckDB resolved, before the statement runs.
 - **Scale horizontally**: spread read and write traffic across a pool of DuckDB nodes over a single shared catalog, with least-loaded routing (cache-aware on object-store pools) and retry on failure.
+- **Run one heavy query on several nodes**: on a pool with [distributed queries](./concepts/distributed-queries.md) turned on, a large `SELECT` over DuckLake tables runs on several idle nodes at once, which read their own ranges of the files and stream rows to each other, whenever the planner predicts it is faster than one node.
 - **Isolate tenants**: keep each tenant's databases, users, and compute separate, with its own auth provider.
 - **Federate external sources** (Postgres, S3 / Iceberg, anything DuckDB can attach) behind the same SQL surface and the same access model.
 - **Keep the clients you already have**: Arrow Flight SQL covers JDBC, ADBC, ODBC, PyArrow, DBeaver, and Spark, which all connect the same way.
@@ -64,6 +65,7 @@ It is the wrong tool when:
 | Multi-tenancy | Tenants own databases (DuckLake catalogs) and pools of DuckDB nodes |
 | Access control | Authentication (database, JWT, OIDC) plus role-based, per-statement access control enforced in every node |
 | Routing | Statement classification, least-loaded node selection (cache-aware on object-store pools), transaction pinning, retry-once |
+| Distributed queries | A large `SELECT` over DuckLake tables runs as stages on a pool's idle nodes, rows exchanged over Arrow Flight, every task as the caller; off by default, per pool |
 | Storage | DuckLake catalogs over a filesystem or S3-compatible object store |
 | Federation | Attach external catalogs (Postgres, S3/Iceberg) under the same ACL |
 | AI agents | Embedded MCP server with personal-access-token auth; every tool call goes through the same RBAC |

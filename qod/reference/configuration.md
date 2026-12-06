@@ -125,7 +125,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.drainTimeoutSec` | `QOD_DRAIN_TIMEOUT_SEC` | `60` |  | Seconds to wait for in-flight statements during graceful manager shutdown. |
 | `quack-on-demand.poolDrainTimeoutSec` | `QOD_POOL_DRAIN_TIMEOUT_SEC` | `20` |  | Seconds a non-force pool teardown (scale-down, stop, delete, suspend) waits for the draining nodes' work before stopping them anyway: FlightSQL statements in flight and, except on suspend, native front-door results still being fetched and open native transactions. The teardown holds the pool's lock meanwhile, and a REST call blocks for it: keep it below the 30 s REST timeout of the qod CLI. 0 stops at once. |
 | `quack-on-demand.healthCheckIntervalSec` | `QOD_HEALTH_CHECK_INTERVAL_SEC` | `5` |  | Seconds between supervisor health checks against child nodes. |
-| `quack-on-demand.reconcileIntervalSec` | `QOD_RECONCILE_INTERVAL_SEC` | `30` |  | Seconds between supervisor reconcile passes that respawn dead nodes. 0 disables the periodic loop (reconcile still runs once at boot). |
+| `quack-on-demand.reconcileIntervalSec` | `QOD_RECONCILE_INTERVAL_SEC` | `30` |  | Seconds between supervisor reconcile passes that respawn dead nodes. 0 disables the periodic loop: a single manager then reconciles once at boot, and an HA leader once per leadership term, as a leader duty after the DuckLake inits and discovery, so a failing discovery holds that reconcile back until a later refresh tick. |
 | `quack-on-demand.publicBaseUrl` | `QOD_PUBLIC_BASE_URL` | _(unset)_ |  | Externally visible base URL (e.g. https&#58;//qod.example.com) used to build password-reset links mailed to users. When empty the link is host-relative (/ui/reset-password?...) and Main logs a boot warning. |
 | `quack-on-demand.requireEncryption` | `QOD_REQUIRE_ENCRYPTION` | `false` |  | Refuse `database/create` unless the caller asks for encryption at rest. Gates creates only: existing databases are untouched, so turning this on never bricks a running deployment. |
 | `quack-on-demand.tenantDeleteEnabled` | `QOD_TENANT_DELETE_ENABLED` | `true` |  | Whether `tenant/delete` (REST, MCP, `qod tenant delete`, the console) may delete a tenant. `false` refuses every delete, a superuser's included, with `403 tenant_delete_disabled`; disable the tenant instead. Nothing else is gated: databases, pools and users can still be deleted one by one. |
@@ -257,7 +257,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | --- | --- | --- | --- | --- |
 | `quack-on-demand.ha.enabled` | `QOD_HA_ENABLED` | `false` |  | Enable active-active multi-replica manager mode (kubernetes or fleet runtime). |
 | `quack-on-demand.ha.leaderRetrySec` | `QOD_LEADER_RETRY_SEC` | `3` |  | Seconds between leader-lock acquisition attempts and LISTEN polls. |
-| `quack-on-demand.ha.topologyRefreshSec` | `QOD_TOPOLOGY_REFRESH_SEC` | `30` |  | Seconds between snapshot-refresh fallback passes in HA mode. |
+| `quack-on-demand.ha.topologyRefreshSec` | `QOD_TOPOLOGY_REFRESH_SEC` | `30` |  | Seconds between HA refresh ticks: the snapshot-refresh fallback pass, and the retry of the leader duties the current term has not completed (every 10 consecutive failed ticks of their prerequisites log an ERROR). Winning the leader lock wakes the loop at once, so a promotion does not wait for a tick. |
 
 ## `quack-on-demand.hibernation`
 
@@ -308,6 +308,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.managedObjectStore.urlStyle` | `QOD_MANAGED_STORE_URL_STYLE` | `path` |  | Bucket addressing style presented to clients: 'path' or 'vhost'. |
 | `quack-on-demand.managedObjectStore.retainDays` | `QOD_MANAGED_STORE_RETAIN_DAYS` | `7` |  | Days a deleted tenant-db prefix is retained before the purge worker removes it. |
 | `quack-on-demand.managedObjectStore.purgeSweepSec` | `QOD_MANAGED_STORE_PURGE_SWEEP_SEC` | `300` |  | Purge worker sweep interval in seconds; clamped to a 60s floor. |
+| `quack-on-demand.managedObjectStore.displayBucket` | `QOD_MANAGED_STORE_DISPLAY_BUCKET` | `managed-storage` |  | Bucket name shown to every caller who is not a superuser in place of the real bucket and endpoint: s3&#58;//&lt;displayBucket>/&lt;prefix>/. Must be an S3 bucket name (3 to 63 lowercase letters, digits, dots and hyphens) other than bucket; the manager refuses to start otherwise. It hides where the data is, it does not keep a guess secret: choose a bucket name and endpoint host with a random part when that matters. |
 
 ## `quack-on-demand.mcp`
 

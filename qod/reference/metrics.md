@@ -52,11 +52,11 @@ Emitted by the replica that decided or ran a statement on a pool with [distribut
 | `qod_split_decisions_total` | counter | `tenant`, `pool`, `decision`, `basis` | Decisions judged by a rate. `decision` is `split` or `one_node`; `basis` is what the rate came from (`shape_rate`, `pool_rate`, `default_rate`) or what settled it first (`gate`, `cooling_down`, `remembered`). |
 | `qod_split_fallback_total` | counter | `tenant`, `pool`, `reason` | Every statement of a split pool that ran on one node, decided so or after its run ended, by reason (the `splitReason` of statement history). |
 | `qod_split_decide_duration_ms` | summary | `tenant`, `pool`, `outcome` | Milliseconds a decision past the gate spent in the planning call and the planner together, `outcome` `split` or `one_node`, buckets 1 ms to 60 s. Read it to set `QOD_SPLIT_PLAN_TIMEOUT_MS`. |
-| `qod_split_gain` | summary | `tenant`, `pool` | Measured speedup of each completed run over its shape's one-node rate. |
-| `qod_engine_runs_total` | counter | `tenant`, `pool`, `outcome` | Distributed runs: `completed` (answered), `rerun` (ended before its answer's first byte; the statement ran on one node), `failed` (ended without an answer and not run again: a kill or a token revocation). |
+| `qod_split_gain` | summary | `tenant`, `pool` | Measured speedup of each completed run: its shape's predicted one-node time (for a shape with no rate of its own, the sum of the run's task durations) over the run's time. |
+| `qod_engine_runs_total` | counter | `tenant`, `pool`, `outcome` | Distributed runs whose task SQL the coordinator rendered: `completed` (answered), `rerun` (ended before its answer's first byte; the statement ran on one node), `failed` (ended without an answer and not run again: a kill, a token revocation, or a task its node cancelled). |
 | `qod_engine_stages` | summary | `tenant`, `pool` | Stages per run. |
 | `qod_engine_tasks_total` | counter | `tenant`, `pool`, `outcome` | Tasks by outcome: `ok`, `failed`, `refused`, `cancelled`. |
-| `qod_engine_exchange_bytes` | summary | `tenant`, `pool` | Bytes a run's tasks sent between nodes. |
+| `qod_engine_exchange_bytes` | summary | `tenant`, `pool` | Bytes a completed run's tasks sent between nodes; a run that did not complete records 0. |
 | `qod_engine_stream_bytes_per_sec` | summary | `tenant`, `pool` | Each producer task's stream to one partition that carried at least 4 MiB: its bytes over the task's time, a lower bound of the node-to-node rate. |
 | `qod_engine_writer_refusals_total` | counter | `tenant`, `pool`, `code` | Plans the coordinator refused to render into task SQL, by code. |
 

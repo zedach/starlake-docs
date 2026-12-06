@@ -64,9 +64,9 @@ Every setting is manager-wide and takes a `QOD_*` environment variable; see the 
 | `QOD_SPLIT_MIN_SECONDS` | `5.0` | A statement predicted to take less on one node stays there. |
 | `QOD_SPLIT_MIN_GAIN` | `1.5` | How many times faster the distributed run must be predicted to be. |
 | `QOD_SPLIT_DEFAULT_SEC_PER_GIB` | `2.5` | Reading rate assumed for a pool before it has measured any. |
-| `QOD_SPLIT_SMALL_TABLE_BYTES` | 1 GiB | A table up to this size is read whole by every node that needs it rather than cut. |
+| `QOD_SPLIT_SMALL_TABLE_BYTES` | 1 GiB | A table that reads up to this size once its filters have pruned its files may be read whole by every node that needs it instead of cut. |
 | `QOD_SPLIT_MAX_OVERLAP` | `1.5` | How many times the files one node would open the tasks may open together when a table is cut. |
-| `QOD_SPLIT_COOLDOWN_MIN` | `60` | Minutes a statement shape stays on one node after a failed run. |
+| `QOD_SPLIT_COOLDOWN_MIN` | `60` | Minutes a statement shape stays on one node after a failed or unprofitable run. `0` turns cooldowns off. |
 | `QOD_SPLIT_GATE_TIMEOUT_MS` | `50` | Bound on the gate's read of table sizes. Every lone `SELECT` of a split pool may wait it, so keep it small. |
 | `QOD_SPLIT_PLAN_TIMEOUT_MS` | `500` | Bound on the planning call and the planner together, for statements past the gate. |
 | `QOD_SPLIT_LEARN` | `true` | `false` stops learning rates from runs and history, so decisions depend only on these settings and the tables' sizes. |
@@ -78,14 +78,14 @@ Both timeouts accept 1 to 60000 ms; the manager refuses to start outside that ra
 | Env var | Default | What it does |
 |---|---|---|
 | `QOD_ENGINE_MAX_STAGES` | `32` | A plan needing more stages runs on one node. |
-| `QOD_ENGINE_MAX_WORKERS` | `256` | Most nodes one run uses. |
+| `QOD_ENGINE_MAX_WORKERS` | `256` | Most nodes one run uses, 2 to 256. |
 | `QOD_ENGINE_BROADCAST_MAX_BYTES` | 1 GiB | Largest estimated input the planner sends whole to every task of a stage instead of hashing both sides. |
 | `QOD_ENGINE_TARGET_PARTITION_BYTES` | 512 MiB | Bytes a hash exchange aims to put in each partition. Partitions per exchange stay between the run's node count and four times it. |
 | `QOD_ENGINE_RUN_TIMEOUT_SEC` | `3600` | Longest a run may take, 1 to 86400 s. Past it before the answer starts, the statement reruns on one node; after, it fails. Every credential a run signs expires then, so node clocks must agree with the manager's. |
 
 ### Cooldown
 
-A shape (a statement with its constants taken out) whose run failed, whose plan the coordinator refused, or whose run hit `QOD_ENGINE_RUN_TIMEOUT_SEC` runs on one node for `QOD_SPLIT_COOLDOWN_MIN` minutes. A refusal of the caller's rights (`task_refused`), a decision or setup call that timed out (`timeout`) and tables that changed under the plan (`plan_drift`) do not cool it. Cooldowns and learned rates live in each manager's memory: a restart, or another HA replica, starts afresh.
+A shape (a statement with its constants taken out) whose run failed, whose plan the coordinator refused to render, or whose run hit `QOD_ENGINE_RUN_TIMEOUT_SEC` runs on one node for `QOD_SPLIT_COOLDOWN_MIN` minutes. So does a shape whose completed run did not pay off: measured less than `QOD_SPLIT_MIN_GAIN` times faster than one node, or with a one-node time under `QOD_SPLIT_MIN_SECONDS`. A refusal of the caller's rights (`task_refused`), a decision or setup call that timed out (`timeout`), tables that changed under the plan (`plan_drift`) and a kill do not cool it. Cooldowns and learned rates live in each manager's memory, so each HA replica keeps its own. A restart clears them, except the shape rates, which a starting manager reloads from statement history.
 
 ### Authorization budget
 
@@ -107,7 +107,7 @@ The profile (`GET /api/history/statements/{id}/run`, `GET /api/profile/statement
 
 - `qod_split_decisions_total{decision, basis}` and `qod_split_fallback_total{reason}`: how statements were decided, and why each one that ran on one node did.
 - `qod_split_decide_duration_ms{outcome}`: time spent planning statements past the gate.
-- `qod_split_gain`: the measured speedup of completed runs over their shape's one-node rate.
+- `qod_split_gain`: the measured speedup of completed runs: their shape's predicted one-node time (for a shape with no rate of its own, the sum of the run's task durations) over the run's time.
 - `qod_engine_runs_total{outcome}` (`completed`, `rerun`, `failed`), `qod_engine_tasks_total{outcome}`, `qod_engine_stages`, `qod_engine_exchange_bytes` and `qod_engine_stream_bytes_per_sec`: what runs did and how fast rows moved between nodes.
 - `qod_engine_writer_refusals_total{code}`: plans the coordinator refused to render.
 - `qod_node_exchange_runs` and `qod_node_exchange_partitions` per node: what each node's exchange holds. Both return to 0 once every run is closed; a node that keeps a non-zero value with no run in progress is worth a look.
@@ -119,20 +119,20 @@ The profile (`GET /api/history/statements/{id}/run`, `GET /api/profile/statement
 | Reason | Meaning |
 |---|---|
 | `not_a_lone_select` | A write, DDL, several statements together, or a statement inside a transaction. |
-| `unknown_size` | No DuckLake table of the pool's catalog to size (a federated or file read, or a non-DuckLake database). |
+| `unknown_size` | The statement reads something other than DuckLake tables of the pool's catalog (a federated catalog, a file, a table function), the database is not DuckLake, or the tables' sizes could not be read. |
 | `not_worth_it` | Too small (`QOD_SPLIT_MIN_BYTES`, `QOD_SPLIT_MIN_SECONDS`) or not enough faster (`QOD_SPLIT_MIN_GAIN`). |
-| `one_node_cheaper` | The plan found that one node reads little (for example a filter that keeps only a few files). |
+| `one_node_cheaper` | The best distributed plan is predicted to be no faster than one node (for example when a filter keeps only a few files). |
 | `nodes_busy` | Fewer than two idle readers at decision time, or when the run claimed them. |
 | `caller_busy` | The caller already has a distributed query running. |
 | `no_exchange` | A reader of the pool cannot exchange (a Windows node). |
-| `cooling_down` | A recent run of the same shape failed. |
+| `cooling_down` | A recent run of the same shape failed or did not pay off ([Cooldown](#cooldown)). |
 | `timeout` | A decision bound, or a call during the run's setup, was exceeded. |
 | `planner_busy` | The pool's catalog reader was busy. |
-| A planner refusal | A shape the engine does not cover: `grouping_sets`, `caller_time_travel`, `parameters`, `volatile_function`, `session_dependent_function`, `statement_text_function`, `session_setting`, `exchange_type`, `too_many_stages`, `multi_catalog` and others. |
+| A planner refusal | A shape the engine does not cover: `grouping_sets`, `caller_time_travel`, `parameters`, `volatile_function`, `session_dependent_function`, `statement_text_function`, `session_setting`, `secure_view`, `collated_column`, `delim_join`, `exchange_type`, `too_many_stages`, `multi_catalog` and others. |
 | `task_refused` | A node refused one of the caller's tasks; the one-node rerun is refused the same way. |
 | `task_failed`, `exchange_send_failed`, `exchange_incomplete`, `exchange_open_failed` | The run broke (a task error, a stream that could not be sent or was cut, a node that would not open its exchange). Check the exchange port between nodes. |
 | `plan_drift` | The tables changed between planning and the run. |
-| `plan_refused`, `plan_failed` | The coordinator refused to render the plan, or the plan could not be made. |
+| `plan_refused`, `plan_failed` | The coordinator refused the planning call (the caller's statement or the pool's `USE`) or to render the plan, or the plan could not be made (a failed call or catalog read). |
 | `run_timeout` | The run passed `QOD_ENGINE_RUN_TIMEOUT_SEC`. |
 
-These cool the shape down for `QOD_SPLIT_COOLDOWN_MIN`: `task_failed`, `exchange_send_failed`, `exchange_incomplete`, `exchange_open_failed`, `exchange_type`, `plan_refused`, `plan_failed` and `run_timeout`.
+A run that ends with one of these reasons cools the shape down for `QOD_SPLIT_COOLDOWN_MIN`: `task_failed`, `exchange_send_failed`, `exchange_incomplete`, `exchange_open_failed`, `exchange_type`, `plan_refused` (the coordinator refused to render the plan), `plan_failed` (the run's setup failed) and `run_timeout`. The same reasons given by the decision, before the manager claimed any node, do not.
