@@ -99,3 +99,7 @@ A node response is either OK, a transient failure, or a permanent failure:
 - **Permanent failure:** returned immediately, no retry.
 
 Each outcome is recorded in the statement history with a status (`ok`, `denied`, `no-pool`, `no-node`, `pin-lost`, `transient`, `permanent`) visible on the admin UI's Dashboard (Recent statements) and **Audit > Statements** pages and folded into the `statements_total` metric by status.
+
+## Distributed queries
+
+On a pool with distributed queries turned on, a large lone `SELECT` over the pool's DuckLake tables can run on several idle nodes at once instead of the one node picked above. The node routing picks becomes the run's coordinator: it describes the statement's plan to the manager, which plans the run; it then renders each task's SQL, runs the final stage and answers the client. A statement that does not qualify, and any run that fails before its answer starts, takes the single-node path described on this page. See [Distributed queries](./distributed-queries.md).

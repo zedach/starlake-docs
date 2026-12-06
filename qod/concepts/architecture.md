@@ -81,7 +81,7 @@ edges:
 1. **Sign-in.** QoD checks the user's credential: a password, a token, or a sign-in through your identity provider (OIDC). See [Authenticating](/qod/connecting/authenticating).
 2. **Access rules.** QoD applies what you granted: the tables the user may read or change, the rows they see, and the columns that are masked. A query that reaches beyond the user's rights is refused and recorded in the audit log. See the [Access control model](/qod/operating/rbac-model).
 3. **Routing.** QoD sends the query to the least busy node of the pool that can run it, preferring a node that already has the tables in its cache. All the statements of a transaction go to the same node. See [Routing](/qod/concepts/routing) and [Sessions and transactions](/qod/concepts/sessions-transactions).
-4. **Execution.** The node runs the query on your data and streams the results back to your tool.
+4. **Execution.** The node runs the query on your data and streams the results back to your tool. On a pool with [distributed queries](./distributed-queries.md) on, a large `SELECT` can run on several nodes at once, which send each other rows directly; one of them answers.
 
 The rules are checked against what the query actually reads, once DuckDB has resolved its views, macros and functions. A view or a `query()` call cannot reach a table the user is not allowed to see.
 

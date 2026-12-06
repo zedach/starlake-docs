@@ -125,7 +125,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.drainTimeoutSec` | `QOD_DRAIN_TIMEOUT_SEC` | `60` |  | Seconds to wait for in-flight statements during graceful manager shutdown. |
 | `quack-on-demand.poolDrainTimeoutSec` | `QOD_POOL_DRAIN_TIMEOUT_SEC` | `20` |  | Seconds a non-force pool teardown (scale-down, stop, delete, suspend) waits for the draining nodes' work before stopping them anyway: FlightSQL statements in flight and, except on suspend, native front-door results still being fetched and open native transactions. The teardown holds the pool's lock meanwhile, and a REST call blocks for it: keep it below the 30 s REST timeout of the qod CLI. 0 stops at once. |
 | `quack-on-demand.healthCheckIntervalSec` | `QOD_HEALTH_CHECK_INTERVAL_SEC` | `5` |  | Seconds between supervisor health checks against child nodes. |
-| `quack-on-demand.reconcileIntervalSec` | `QOD_RECONCILE_INTERVAL_SEC` | `30` |  | Seconds between supervisor reconcile passes that respawn dead nodes. 0 disables the periodic loop (reconcile still runs once at boot). |
+| `quack-on-demand.reconcileIntervalSec` | `QOD_RECONCILE_INTERVAL_SEC` | `30` |  | Seconds between supervisor reconcile passes that respawn dead nodes. 0 disables the periodic loop: a single manager then reconciles once at boot, and an HA leader once per leadership term, as a leader duty after the DuckLake inits and discovery, so a failing discovery holds that reconcile back until a later refresh tick. |
 | `quack-on-demand.publicBaseUrl` | `QOD_PUBLIC_BASE_URL` | _(unset)_ |  | Externally visible base URL (e.g. https&#58;//qod.example.com) used to build password-reset links mailed to users. When empty the link is host-relative (/ui/reset-password?...) and Main logs a boot warning. |
 | `quack-on-demand.requireEncryption` | `QOD_REQUIRE_ENCRYPTION` | `false` |  | Refuse `database/create` unless the caller asks for encryption at rest. Gates creates only: existing databases are untouched, so turning this on never bricks a running deployment. |
 | `quack-on-demand.tenantDeleteEnabled` | `QOD_TENANT_DELETE_ENABLED` | `true` |  | Whether `tenant/delete` (REST, MCP, `qod tenant delete`, the console) may delete a tenant. `false` refuses every delete, a superuser's included, with `403 tenant_delete_disabled`; disable the tenant instead. Nothing else is gated: databases, pools and users can still be deleted one by one. |
@@ -218,6 +218,16 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.embeddedPostgres.port` | `QOD_PG_EMBEDDED_PORT` | `25432` |  | Fixed TCP port for the embedded Postgres. Fixed rather than OS-assigned so the coordinates stay stable across restarts and psql works for support. |
 | `quack-on-demand.embeddedPostgres.dataDir` | `QOD_PG_EMBEDDED_DATA_DIR` | _(unset)_ |  | Directory holding the embedded Postgres data directory. Empty means the platform user-data dir (&lt;user-data-dir>/pg). |
 
+## `quack-on-demand.engine`
+
+| Key | Env var | Default | Sensitive | Description |
+| --- | --- | --- | --- | --- |
+| `quack-on-demand.engine.maxStages` | `QOD_ENGINE_MAX_STAGES` | `32` |  | Most stages in one distributed plan; a query needing more runs on one node. |
+| `quack-on-demand.engine.maxWorkers` | `QOD_ENGINE_MAX_WORKERS` | `256` |  | Most nodes one distributed plan runs on, at most 256. |
+| `quack-on-demand.engine.broadcastMaxBytes` | `QOD_ENGINE_BROADCAST_MAX_BYTES` | `1073741824` |  | Largest estimated input the planner sends whole to every task of a stage. |
+| `quack-on-demand.engine.targetPartitionBytes` | `QOD_ENGINE_TARGET_PARTITION_BYTES` | `536870912` |  | Bytes a hash exchange aims to put in each partition. |
+| `quack-on-demand.engine.runTimeoutSec` | `QOD_ENGINE_RUN_TIMEOUT_SEC` | `3600` |  | Longest a distributed run may take, 1 to 86400 seconds: past it before its answer's first byte the statement runs on one node, after it the statement fails. Every exchange text the run signs expires then. |
+
 ## `quack-on-demand.federation`
 
 | Key | Env var | Default | Sensitive | Description |
@@ -247,7 +257,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | --- | --- | --- | --- | --- |
 | `quack-on-demand.ha.enabled` | `QOD_HA_ENABLED` | `false` |  | Enable active-active multi-replica manager mode (kubernetes or fleet runtime). |
 | `quack-on-demand.ha.leaderRetrySec` | `QOD_LEADER_RETRY_SEC` | `3` |  | Seconds between leader-lock acquisition attempts and LISTEN polls. |
-| `quack-on-demand.ha.topologyRefreshSec` | `QOD_TOPOLOGY_REFRESH_SEC` | `30` |  | Seconds between snapshot-refresh fallback passes in HA mode. |
+| `quack-on-demand.ha.topologyRefreshSec` | `QOD_TOPOLOGY_REFRESH_SEC` | `30` |  | Seconds between HA refresh ticks: the snapshot-refresh fallback pass, and the retry of the leader duties the current term has not completed (every 10 consecutive failed ticks of their prerequisites log an ERROR). Winning the leader lock wakes the loop at once, so a promotion does not wait for a tick. |
 
 ## `quack-on-demand.hibernation`
 
@@ -298,6 +308,7 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.managedObjectStore.urlStyle` | `QOD_MANAGED_STORE_URL_STYLE` | `path` |  | Bucket addressing style presented to clients: 'path' or 'vhost'. |
 | `quack-on-demand.managedObjectStore.retainDays` | `QOD_MANAGED_STORE_RETAIN_DAYS` | `7` |  | Days a deleted tenant-db prefix is retained before the purge worker removes it. |
 | `quack-on-demand.managedObjectStore.purgeSweepSec` | `QOD_MANAGED_STORE_PURGE_SWEEP_SEC` | `300` |  | Purge worker sweep interval in seconds; clamped to a 60s floor. |
+| `quack-on-demand.managedObjectStore.displayBucket` | `QOD_MANAGED_STORE_DISPLAY_BUCKET` | `managed-storage` |  | Bucket name shown to every caller who is not a superuser in place of the real bucket and endpoint: s3&#58;//&lt;displayBucket>/&lt;prefix>/. Must be an S3 bucket name (3 to 63 lowercase letters, digits, dots and hyphens) other than bucket; the manager refuses to start otherwise. It hides where the data is, it does not keep a guess secret: choose a bucket name and endpoint host with a random part when that matters. |
 
 ## `quack-on-demand.mcp`
 
@@ -385,6 +396,22 @@ Every scalar accepts the listed `QOD_*` / `PROXY_*` environment-variable overrid
 | `quack-on-demand.smtp.password` | `QOD_SMTP_PASSWORD` | `***` | yes | SMTP auth password. |
 | `quack-on-demand.smtp.from` | `QOD_SMTP_FROM` | `no-reply@quack-on-demand.local` |  | From address stamped on outgoing mail. |
 | `quack-on-demand.smtp.starttls` | `QOD_SMTP_STARTTLS` | `true` |  | Use STARTTLS when connecting to the SMTP relay. |
+
+## `quack-on-demand.split`
+
+| Key | Env var | Default | Sensitive | Description |
+| --- | --- | --- | --- | --- |
+| `quack-on-demand.split.enabled` | `QOD_SPLIT_ENABLED` | `true` |  | Kill switch: false runs every statement on one node whatever the pools say. |
+| `quack-on-demand.split.minBytes` | `QOD_SPLIT_MIN_BYTES` | `2147483648` |  | Minimum size of a statement's largest table; under it, one node. |
+| `quack-on-demand.split.minSeconds` | `QOD_SPLIT_MIN_SECONDS` | `5.0` |  | Predicted single-node time from which a query splits. |
+| `quack-on-demand.split.defaultSecPerGib` | `QOD_SPLIT_DEFAULT_SEC_PER_GIB` | `2.5` |  | Rate of a pool none of whose shapes has a rate yet, in seconds per GiB. |
+| `quack-on-demand.split.maxOverlap` | `QOD_SPLIT_MAX_OVERLAP` | `1.5` |  | How many times the files one node would open the fragments may open together. |
+| `quack-on-demand.split.minGain` | `QOD_SPLIT_MIN_GAIN` | `1.5` |  | Speedup a distributed run must reach over its shape's baseline. |
+| `quack-on-demand.split.cooldownMin` | `QOD_SPLIT_COOLDOWN_MIN` | `60` |  | Minutes a shape runs on one node after a failed or unprofitable run. |
+| `quack-on-demand.split.smallTableBytes` | `QOD_SPLIT_SMALL_TABLE_BYTES` | `1073741824` |  | Largest table, after filtering, that every fragment may read whole. |
+| `quack-on-demand.split.planTimeoutMs` | `QOD_SPLIT_PLAN_TIMEOUT_MS` | `500` |  | Time allowed for the facts call and the planner together, 1 to 60000 ms, for a statement past the gate only; past it, the statement runs on one node. |
+| `quack-on-demand.split.gateTimeoutMs` | `QOD_SPLIT_GATE_TIMEOUT_MS` | `50` |  | Time allowed for the gate's read of table sizes not read in the last 10 s, 1 to 60000 ms; past it, the statement runs on one node. Every lone SELECT of a split pool may wait it, those that never distribute included, so it stays small. |
+| `quack-on-demand.split.learn` | `QOD_SPLIT_LEARN` | `true` |  | Whether decisions learn from measured runs and statement history: false keeps every rate at QOD_SPLIT_DEFAULT_SEC_PER_GIB and every exchange at the default throughput. |
 
 ## `quack-on-demand.telemetry`
 

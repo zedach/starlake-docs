@@ -67,6 +67,7 @@ edges:
   - node2 -> pg
   - "node1 -> s3: parquet read and write"
   - node2 -> s3
+  - "node1 <-> node2: 21901 exchange, distributed queries"
 ```
 
 The manager never starts a process on a server. Each `qod fleet join` connects out to the manager, and its heartbeat carries the assignment back. After that, statements flow directly between the manager and the node.
@@ -146,7 +147,7 @@ The first heartbeat is the join. The server appears in `qod fleet servers` a few
 | `--name` | env `QOD_FLEET_NAME`, else the hostname | Server identity. Must be unique in the fleet. |
 | `--advertise-host` | env `QOD_FLEET_ADVERTISE_HOST`, else the first non-loopback IPv4 | Address the manager dials to reach the node. Set it explicitly on hosts with more than one network interface. |
 | `--bind-host` | env `QOD_FLEET_BIND_HOST`, else the advertise host | Interface the node listens on. `0.0.0.0` listens on every interface. |
-| `--node-port` | env `QOD_FLEET_NODE_PORT`, else `21900` | Port the node listens on. |
+| `--node-port` | env `QOD_FLEET_NODE_PORT`, else `21900` | Port the node listens on. The node also listens on the port above it, its exchange port, where the nodes of a pool send each other rows during a [distributed query](./distributed-queries.md). |
 | `--qod-node-bin` | env `QOD_NODE_BIN`, else the one qod bundles, installed in the qod cache | `qod-node` executable the node runs. It must speak the manager's node protocol. |
 | `--spawn-script` | env `QOD_SPAWN_SCRIPT`, else the one qod bundles, copied into the qod cache | A pre-installed `spawn-quack-node.sh` the node starts through. |
 | `--label` | env `QOD_FLEET_LABELS` (comma-separated), used only when no `--label` is given | A server label `key=value`, repeatable. A [cohort](#place-nodes-with-server-labels)'s `nodeSelector` places nodes on servers carrying its labels. |
@@ -320,7 +321,7 @@ The manager and the servers can all be containers, from the same image. `starlak
 
 ```bash
 docker run -d --name qod-worker --restart unless-stopped --stop-timeout 70 \
-  -p 21900:21900 \
+  -p 21900:21900 -p 21901:21901 \
   -e QOD_MANAGER_URL=https://mgr.internal \
   -e QOD_FLEET_JOIN_TOKEN=<the join token> \
   -e QOD_FLEET_NAME=srv-07 \
@@ -337,7 +338,7 @@ docker run -d --name qod-worker --restart unless-stopped --stop-timeout 70 \
 | `QOD_FLEET_JOIN_TOKEN` | yes | The fleet join token. |
 | `QOD_FLEET_NAME` | yes | A stable server name. A container's hostname is its id and changes on every recreate, so without a fixed name each recreate would join as a new server. |
 | `QOD_FLEET_ADVERTISE_HOST` | yes | The **host's** address the manager can dial. The container's own address is a bridge address no other host can reach. |
-| `QOD_FLEET_NODE_PORT` | no (`21900`) | The node port, published with the same number on both sides. |
+| `QOD_FLEET_NODE_PORT` | no (`21900`) | The node port, published with the same number on both sides, and the exchange port above it too. |
 | `QOD_FLEET_INSECURE` | no | `true` accepts a plain `http://` manager URL. Same caveat as `--insecure`. |
 | `QOD_FLEET_SPILL_DIR` | no | The server's own spill directory (`/duckdb-tmp`), swept at start. See **Spill** below. |
 | `QOD_FLEET_LABELS` | no | The server's labels, `key=value,key2=value2`. See [Place nodes with server labels](#place-nodes-with-server-labels). |
@@ -354,7 +355,7 @@ healthcheck: { test: [CMD, qod, healthcheck, worker], interval: 15s, timeout: 5s
 
 **Spill.** A node spills to `/duckdb-tmp` when that directory is writable, so mount a fast disk there, one folder per server. Set `QOD_FLEET_SPILL_DIR=/duckdb-tmp` and `qod fleet join` removes, at start, the spill folders a node of an earlier run left there: a node killed with its container leaves its folder behind. Never set it on a folder several servers share.
 
-**Publish the node port with the same number inside and out.** The node binds the port it advertises, so `-p 21901:21901 -e QOD_FLEET_NODE_PORT=21901` works and `-p 21901:21900` does not. Several worker containers on one host each take their own port.
+**Publish the node port with the same number inside and out, and the port above it.** The node binds the port it advertises, so `-p 21901:21901 -p 21902:21902 -e QOD_FLEET_NODE_PORT=21901` works and `-p 21901:21900` does not. The port above the node port is the node's exchange port: the nodes of a pool send each other rows there during a [distributed query](./distributed-queries.md), so the servers must reach each other on it. Several worker containers on one host each take their own pair, two apart (21900, 21902, ...).
 
 **Capacity follows the container's limits.** The server reports the smaller of the host's resources and the container's cgroup limits (v1 or v2), so `docker run --memory 8g --cpus 4` reports 8 GiB and 4 CPUs, and a pool asking for `--memory 16Gi` is never placed there.
 
@@ -561,7 +562,7 @@ Clients and servers reach the replicas through three ports, and each port needs 
 | `31338` | FlightSQL | TCP, with TLS passing through to the manager | Required. Sessions are per replica |
 | `9494` | Native Quack front door | TCP | Required. Sessions are per replica |
 
-Keep two kinds of port off the load balancer. Nodes call the verdict listener (`20901`) on the replica named in their session handle, so each replica's `QOD_INTERNAL_URL` is its own private address. The managers call each node directly on the node port.
+Keep three kinds of port off the load balancer. Nodes call the verdict listener (`20901`) on the replica named in their session handle, so each replica's `QOD_INTERNAL_URL` is its own private address. The managers call each node directly on the node port, and the nodes call each other directly on their exchange port (the node port plus one).
 
 This HAProxy example fronts two replicas. Replace the addresses and the certificate path with your own, and add one `server` line per replica in each section.
 
@@ -652,7 +653,7 @@ Then point each server at the balancer with `qod fleet join --manager https://mg
 - [ ] Narrow `QOD_FLEET_AUTO_APPROVE` from its open default (`0.0.0.0/0,::/0`) to the CIDRs your servers live on, or set it empty and approve each server with `qod fleet approve` (see [Join approval](#join-approval)).
 - [ ] Set `QOD_FLEET_TRUSTED_PROXIES` on every replica to the addresses of the TLS proxy or load balancer in front of the REST port, and to no range that holds untrusted clients: without it every server appears to come from the proxy.
 - [ ] Point `--manager` at that proxy's `https://` URL, and never run `--insecure` (`QOD_FLEET_INSECURE=true` in the worker image) outside tests: each assignment carries database credentials.
-- [ ] Keep managers and servers on a private network: set each replica's `QOD_INTERNAL_URL` to its own address there (the verdict listener's port, by default the REST port plus one), pass `--advertise-host` (and `--bind-host` if needed) for the data interface, and firewall the node port (`QOD_FLEET_NODE_PORT`, `21900`) to the managers only.
+- [ ] Keep managers and servers on a private network: set each replica's `QOD_INTERNAL_URL` to its own address there (the verdict listener's port, by default the REST port plus one), pass `--advertise-host` (and `--bind-host` if needed) for the data interface, and firewall the node port (`QOD_FLEET_NODE_PORT`, `21900`) to the managers only and the exchange port above it (`21901`) to the other servers only.
 - [ ] Pass `QOD_FLEET_JOIN_TOKEN` through the environment of a root-only unit file or plist, never `--join-token`, and rotate it on any suspicion (see [Security](#security)).
 - [ ] Set `QOD_NODE_KEY_SECRET` (at least 32 characters) to the same value on every replica, from an external secret store, when control-plane backups are less trusted than the managers.
 - [ ] Keep storage keys off the servers: set `QOD_S3_*` (or `QOD_AZURE_*` / `QOD_GCS_*`) on the managers only, the same on every replica, and remove any a server still holds (its join process names them in a WARN at start).

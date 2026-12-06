@@ -97,7 +97,7 @@ Set `quack-on-demand.runtimeType=kubernetes` (or `QOD_RUNTIME_TYPE=kubernetes`) 
 | `k8s.image` | `QOD_K8S_IMAGE` | `starlakeai/quack-on-demand-node:latest-snapshot` | Container image used for Quack node pods. |
 | `k8s.serviceAccount` | `QOD_K8S_SERVICE_ACCOUNT` | (unset) | Service account name injected into node pods. Omit to use the namespace default. |
 | `k8s.serviceType` | `QOD_K8S_SERVICE_TYPE` | `ClusterIP` | Kubernetes Service type for per-node Services. |
-| `k8s.quackPort` | `QOD_K8S_QUACK_PORT` | `8080` | Port the Quack HTTP server listens on inside each node pod. |
+| `k8s.quackPort` | `QOD_K8S_QUACK_PORT` | `8080` | Port the Quack HTTP server listens on inside each node pod. Each node pod and its Service also get a second port named `exchange`, this port plus one (`8081`), where the nodes of a pool send each other rows during a [distributed query](./distributed-queries.md). |
 | `k8s.startupTimeoutSec` | `QOD_K8S_STARTUP_TIMEOUT_SEC` | `120` | Seconds the manager waits for a new node pod to reach Running phase before aborting. |
 | `k8s.podLabel` | `QOD_K8S_POD_LABEL` | `managed-by=quack-on-demand` | Label (`key=value`) applied to every manager-owned pod and Service, used for discovery. |
 
@@ -209,7 +209,7 @@ Top-level keys in `values.yaml`:
 | `probes` | Liveness and readiness probe tuning. |
 | `serviceMonitor` | Prometheus Operator ServiceMonitor toggle. |
 | `pdb` | PodDisruptionBudget (only useful when `replicaCount > 1`). |
-| `networkPolicy` | Opt-in NetworkPolicies for the manager and node pods; node pods always reach the manager's verdict listener on 20901 for their verdict calls. |
+| `networkPolicy` | Opt-in NetworkPolicies for the manager and node pods; node pods always reach the manager's verdict listener on 20901 for their verdict calls, and each other on their exchange port (`quackNode.port` plus one) for distributed queries, in the release namespace only. |
 | `postgres` | External Postgres connection details and secret references. `postgres.user` is required and has no default: use a non-superuser role with `CREATEDB`. |
 | `quackNode` | Image for the Quack node pods the manager spawns; empty resolves to `starlakeai/quack-on-demand-node:<appVersion>`, the node image released with the manager. |
 | `storage` | `dataPath` for the DuckLake catalog parquet files. |
