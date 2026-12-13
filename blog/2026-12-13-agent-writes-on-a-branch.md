@@ -3,6 +3,7 @@ title: "An AI agent proposes, a person merges: a data fix with QoD"
 description: "Two API keys were created before they had a team, so their LLM spend is charged to nobody. An AI agent prepares the fix on a zero-copy DuckLake branch and never writes to production. The server refuses its write on main, reports a conflict before the merge, and only a person can merge. How each step works inside QoD, with a runnable demo."
 slug: agent-writes-on-a-branch
 authors: [zedach]
+image: /img/blog/agent-writes-on-a-branch/social-card.png
 tags: [qod, ducklake, duckdb, llm, litellm, mcp, agents, governance]
 ---
 
