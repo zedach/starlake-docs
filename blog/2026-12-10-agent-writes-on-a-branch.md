@@ -1,12 +1,12 @@
 ---
 title: "An AI agent proposes, a person merges: a data fix with QoD"
-description: "An AI agent prepares a data fix on a zero-copy DuckLake branch and never writes to production. The server refuses its write on main, reports a conflict before the merge, and only a person can merge. How each step works inside QoD, with a runnable demo."
+description: "Two API keys were created before they had a team, so their LLM spend is charged to nobody. An AI agent prepares the fix on a zero-copy DuckLake branch and never writes to production. The server refuses its write on main, reports a conflict before the merge, and only a person can merge. How each step works inside QoD, with a runnable demo."
 slug: agent-writes-on-a-branch
 authors: [zedach]
 tags: [qod, ducklake, duckdb, llm, litellm, mcp, agents, governance]
 ---
 
-At ACME, a fictional company, a dashboard shows what each team spends on LLM calls. Part of that spend is charged to no team, and the fix is two values in one table. We wanted an AI agent to make that fix, without letting it write to production on its own.
+At ACME, a fictional company, each team calls LLMs with its own API keys, and a dashboard shows what each team spends. Two keys were created before anyone assigned them to a team, so their spend is charged to no team. The fix is to write the right team next to each of these two keys, in one table. We wanted an AI agent to make that fix, without letting it write to production on its own.
 
 This post follows the fix step by step, in a demo that runs on your machine with one Docker Compose command. It uses mock model answers and needs no provider key. At each step, it shows what [Quack on Demand](https://docs.starlake.ai/qod/introduction) (QoD), the DuckDB serving layer we built, does. If you run a data platform, it is about grants, branches and an audit trail on a lakehouse. If you build on agents, it is about how little the agent has to be trusted.
 
@@ -31,7 +31,7 @@ Two reference tables say who owns what:
 
 ## The problem: two keys with no team
 
-Two API keys, `legacy-1` and `legacy-2`, were created before anyone gave them a team. Their spend is logged but charged to no team. The dashboard puts it in a bar of its own, `unattributed`, circled in red below. It holds the spend that no team answers for. The two keys are highlighted in yellow in the top keys table, where their team reads `unattributed`.
+The two keys are `legacy-1` and `legacy-2`. Their spend is logged, but no team pays for it. The dashboard puts it in a bar of its own, `unattributed`, circled in red below. It holds the spend that no team answers for. The two keys are highlighted in yellow in the top keys table, where their team reads `unattributed`.
 
 ![The LLM gateway dashboard signed in to Superset as admin: a red circle marks the unattributed bar in the spend by team chart, and the rows legacy-1 and legacy-2, whose team is unattributed, are highlighted in yellow in the top keys table](/img/blog/agent-writes-on-a-branch/dashboard-admin.png)
 
